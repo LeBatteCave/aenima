@@ -12,7 +12,7 @@ Live app: [aenima.apps.grok.bot](https://aenima.apps.grok.bot)
 - New people join with the owner's invite code.
 - The owner account is `planificologue`. The published app reads `AENIMA_APP_PASSWORD` for that account.
 - The owner can view and regenerate the invite code under Account.
-- Timer tab: countdown presets or an open-ended sit, with pause and save.
+- Timer tab: countdown presets or an open-ended sit, with pause and save. A countdown can play a gentle chime at the end; Test chime checks playback.
 - History tab: personal sessions, totals, streak, and a combined all-users meditation total.
 - Sessions last up to one year and can be revoked with Sign out or Sign out all devices.
 - Home Screen install is supported, with `Æ` icons and a web app manifest.
@@ -51,7 +51,7 @@ Do not commit `.env` files or secret values.
 
 - `app/` — Next.js pages and API routes
 - `components/` — sign-in form and the meditation app UI
-- `lib/` — auth, users, sessions, database, and rate limits
+- `lib/` — auth, users, sessions, database, rate limits, and chime playback
 - `migrations/` — Postgres schema
 - `public/` — PWA icons, manifest, service worker, and share image
 - `cursor-app.json` — published app database declaration
