@@ -130,10 +130,6 @@ export function AenimaApp({
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
-  const [quotes, setQuotes] = useState<Quote[]>([]);
-  const [quoteText, setQuoteText] = useState("");
-  const [quoteAuthor, setQuoteAuthor] = useState("");
-  const [pendingQuoteDelete, setPendingQuoteDelete] = useState<string | null>(null);
   const lastQuoteIdRef = useRef<string | null>(null);
 
   const startedAtRef = useRef<number | null>(null);
@@ -188,7 +184,6 @@ export function AenimaApp({
           if (data.inviteCode) setInviteCode(data.inviteCode);
         })
         .catch(() => undefined);
-      void loadQuotes();
     }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
@@ -322,13 +317,6 @@ export function AenimaApp({
     void requestWakeLock();
   }
 
-  async function loadQuotes() {
-    const response = await fetch("/api/quotes", { cache: "no-store" });
-    if (!response.ok) return;
-    const data = (await response.json()) as { quotes: Quote[] };
-    setQuotes(data.quotes);
-  }
-
   async function beginStart() {
     if (quoteLoading) return;
     setQuoteLoading(true);
@@ -359,38 +347,6 @@ export function AenimaApp({
     setQuoteOpen(false);
     setActiveQuote(null);
     startTimer();
-  }
-
-  async function onAddQuote(event: FormEvent) {
-    event.preventDefault();
-    const response = await fetch("/api/quotes", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text: quoteText, author: quoteAuthor }),
-    });
-    const data = (await response.json().catch(() => null)) as { error?: string } | null;
-    if (!response.ok) {
-      setStatus(data?.error || "Could not add that quote.");
-      return;
-    }
-    setQuoteText("");
-    setQuoteAuthor("");
-    await loadQuotes();
-    setStatus("Quote added.");
-  }
-
-  async function removeQuote(id: string) {
-    if (pendingQuoteDelete !== id) {
-      setPendingQuoteDelete(id);
-      return;
-    }
-    const response = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
-    setPendingQuoteDelete(null);
-    if (!response.ok) {
-      setStatus("Could not delete that quote.");
-      return;
-    }
-    await loadQuotes();
   }
 
   function pauseTimer() {
@@ -813,49 +769,6 @@ export function AenimaApp({
                     Regenerate invite code
                   </button>
                 </div>
-              </div>
-            ) : null}
-            {isOwner ? (
-              <div className="quote-manager">
-                <p className="eyebrow">Meditation Quotes</p>
-                <ul className="quote-list">
-                  {quotes.map((quote) => (
-                    <li key={quote.id}>
-                      <div>
-                        <strong>{quote.text}</strong>
-                        {quote.author ? <span>{quote.author}</span> : null}
-                      </div>
-                      <button type="button" className="delete" onClick={() => void removeQuote(quote.id)}>
-                        {pendingQuoteDelete === quote.id ? "Confirm" : "Delete"}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                <form className="manual" onSubmit={onAddQuote}>
-                  <label className="wide">
-                    Quote
-                    <input
-                      type="text"
-                      maxLength={500}
-                      value={quoteText}
-                      onChange={(event) => setQuoteText(event.target.value)}
-                      required
-                    />
-                  </label>
-                  <label className="wide">
-                    Author
-                    <input
-                      type="text"
-                      maxLength={120}
-                      placeholder="Optional"
-                      value={quoteAuthor}
-                      onChange={(event) => setQuoteAuthor(event.target.value)}
-                    />
-                  </label>
-                  <button type="submit" className="ghost wide">
-                    Add quote
-                  </button>
-                </form>
               </div>
             ) : null}
             <form className="manual" onSubmit={onPassword}>
