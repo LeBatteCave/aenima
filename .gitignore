@@ -1,0 +1,14 @@
+node_modules
+.next
+.pglite
+.env
+.env.*
+.env*
+*.log
+*.tsbuildinfo
+.DS_Store
+out
+dist
+coverage
+.turbo
+.cache
