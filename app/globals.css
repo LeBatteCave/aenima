@@ -308,9 +308,27 @@ button:disabled { opacity: 0.5; cursor: default; }
 .chime {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   justify-content: center;
+  flex-wrap: wrap;
   margin-top: 18px;
+}
+
+.chime label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.test-chime {
+  background: rgba(29, 161, 242, 0.1);
+  color: var(--blue);
+  border: 1px solid var(--blue);
+  border-radius: 999px;
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.86rem;
+  font-weight: 650;
 }
 
 .panel h2, .modal h2 {

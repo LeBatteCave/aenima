@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
 
 type Session = {
   id: string;
@@ -77,31 +78,7 @@ function todayInput() {
   return new Date(now.getTime() - offset).toISOString().slice(0, 10);
 }
 
-function playChime() {
-  const AudioCtx =
-    window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtx) return;
-  const ctx = new AudioCtx();
-  const now = ctx.currentTime;
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.08, now + 0.03);
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
-  gain.connect(ctx.destination);
-
-  for (const [freq, delay] of [
-    [523.25, 0],
-    [659.25, 0.18],
-  ] as const) {
-    const osc = ctx.createOscillator();
-    osc.type = "sine";
-    osc.frequency.value = freq;
-    osc.connect(gain);
-    osc.start(now + delay);
-    osc.stop(now + 1.9);
-  }
-  window.setTimeout(() => ctx.close().catch(() => undefined), 2200);
-}
+type WakeLockSentinel = { release: () => Promise<void> };
 
 export function AenimaApp({
   username,
@@ -147,7 +124,18 @@ export function AenimaApp({
 
   const startedAtRef = useRef<number | null>(null);
   const accumulatedRef = useRef(0);
+  const endAtRef = useRef<number | null>(null);
+  const remainingMsRef = useRef(0);
   const finishingRef = useRef(false);
+  const phaseRef = useRef<Phase>("idle");
+  const modeRef = useRef<Mode>("countdown");
+  const targetSecondsRef = useRef(10 * 60);
+  const chimeRef = useRef(true);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+
+  phaseRef.current = phase;
+  modeRef.current = mode;
+  chimeRef.current = chime;
 
   const targetSeconds = useMemo(() => {
     if (mode === "open") return 0;
@@ -158,6 +146,8 @@ export function AenimaApp({
     }
     return preset * 60;
   }, [mode, customOpen, customMinutes, preset]);
+
+  targetSecondsRef.current = targetSeconds;
 
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/sessions?tz=${encodeURIComponent(timeZone())}`, {
@@ -196,22 +186,63 @@ export function AenimaApp({
     return () => window.clearTimeout(id);
   }, [status]);
 
+  const releaseWakeLock = useCallback(async () => {
+    const lock = wakeLockRef.current;
+    wakeLockRef.current = null;
+    if (!lock) return;
+    await lock.release().catch(() => undefined);
+  }, []);
+
+  const requestWakeLock = useCallback(async () => {
+    const wake = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinel> } };
+    if (!wake.wakeLock || document.visibilityState !== "visible") return;
+    try {
+      wakeLockRef.current = await wake.wakeLock.request("screen");
+    } catch {
+      wakeLockRef.current = null;
+    }
+  }, []);
+
+  const currentElapsed = useCallback(() => {
+    if (modeRef.current === "countdown" && endAtRef.current != null) {
+      const remaining = Math.max(0, endAtRef.current - Date.now());
+      return Math.max(0, targetSecondsRef.current - remaining / 1000);
+    }
+    const started = startedAtRef.current;
+    if (started == null) return accumulatedRef.current;
+    return accumulatedRef.current + (Date.now() - started) / 1000;
+  }, []);
+
+  const completeIfDue = useCallback(() => {
+    if (phaseRef.current !== "running" || modeRef.current !== "countdown" || finishingRef.current) return;
+    if (endAtRef.current == null) return;
+    if (Date.now() < endAtRef.current) return;
+    finishingRef.current = true;
+    void completeSession(targetSecondsRef.current);
+  }, []);
+
   useEffect(() => {
     if (phase !== "running") return;
     const tick = () => {
-      const started = startedAtRef.current;
-      if (started == null) return;
-      const next = accumulatedRef.current + (Date.now() - started) / 1000;
-      setElapsed(next);
-      if (mode === "countdown" && next >= targetSeconds && !finishingRef.current) {
-        finishingRef.current = true;
-        void completeSession(targetSeconds);
-      }
+      setElapsed(currentElapsed());
+      completeIfDue();
     };
     tick();
     const id = window.setInterval(tick, 200);
     return () => window.clearInterval(id);
-  }, [phase, mode, targetSeconds]);
+  }, [phase, currentElapsed, completeIfDue]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      if (phaseRef.current !== "running") return;
+      setElapsed(currentElapsed());
+      completeIfDue();
+      void requestWakeLock();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [completeIfDue, currentElapsed, requestWakeLock]);
 
   async function saveSession(durationSeconds: number, completedAt: string, note?: string) {
     const response = await fetch("/api/sessions", {
@@ -237,7 +268,9 @@ export function AenimaApp({
 
   async function completeSession(durationSeconds: number) {
     setPhase("saving");
-    if (chime && mode === "countdown") playChime();
+    phaseRef.current = "saving";
+    void releaseWakeLock();
+    if (chimeRef.current && modeRef.current === "countdown") void playMeditationChime();
     try {
       await saveSession(Math.max(1, Math.round(durationSeconds)), new Date().toISOString());
       setStatus("Session saved.");
@@ -253,41 +286,61 @@ export function AenimaApp({
   function resetTimer() {
     startedAtRef.current = null;
     accumulatedRef.current = 0;
+    endAtRef.current = null;
+    remainingMsRef.current = 0;
     finishingRef.current = false;
     setElapsed(0);
     setPhase("idle");
+    void releaseWakeLock();
   }
 
   function startTimer() {
     setStatus("");
+    void unlockChimeAudio();
     accumulatedRef.current = 0;
     startedAtRef.current = Date.now();
+    remainingMsRef.current = targetSeconds * 1000;
+    endAtRef.current = mode === "countdown" ? Date.now() + remainingMsRef.current : null;
     finishingRef.current = false;
     setElapsed(0);
     setPhase("running");
-    const wake = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<unknown> } };
-    wake.wakeLock?.request("screen").catch(() => undefined);
+    void requestWakeLock();
   }
 
   function pauseTimer() {
-    if (startedAtRef.current != null) {
-      accumulatedRef.current += (Date.now() - startedAtRef.current) / 1000;
-      startedAtRef.current = null;
+    const elapsedNow = currentElapsed();
+    accumulatedRef.current = elapsedNow;
+    startedAtRef.current = null;
+    if (mode === "countdown" && endAtRef.current != null) {
+      remainingMsRef.current = Math.max(0, endAtRef.current - Date.now());
     }
-    setElapsed(accumulatedRef.current);
+    endAtRef.current = null;
+    setElapsed(elapsedNow);
     setPhase("paused");
+    void releaseWakeLock();
   }
 
   function resumeTimer() {
+    void unlockChimeAudio();
     startedAtRef.current = Date.now();
+    if (mode === "countdown") {
+      endAtRef.current = Date.now() + remainingMsRef.current;
+    }
     setPhase("running");
+    void requestWakeLock();
   }
 
   async function finishAndSave() {
-    const duration = accumulatedRef.current + (startedAtRef.current ? (Date.now() - startedAtRef.current) / 1000 : 0);
+    const duration = currentElapsed();
     if (duration < 1) return;
     const saved = mode === "countdown" ? Math.min(duration, targetSeconds) : duration;
     await completeSession(saved);
+  }
+
+  async function testChime() {
+    await unlockChimeAudio();
+    const result = await playMeditationChime();
+    setStatus(result.played ? "Chime played." : "Could not play the chime.");
   }
 
   async function onManual(event: FormEvent) {
@@ -571,10 +624,15 @@ export function AenimaApp({
               {phase === "saving" ? <p className="status">Saving…</p> : null}
             </div>
 
-            <label className="chime">
-              <input type="checkbox" checked={chime} onChange={(event) => setChime(event.target.checked)} />
-              Gentle chime when a countdown ends
-            </label>
+            <div className="chime">
+              <label>
+                <input type="checkbox" checked={chime} onChange={(event) => setChime(event.target.checked)} />
+                Gentle chime when a countdown ends
+              </label>
+              <button type="button" className="test-chime" onClick={() => void testChime()}>
+                Test chime
+              </button>
+            </div>
           </section>
 
           <section className="panel compact-log">
