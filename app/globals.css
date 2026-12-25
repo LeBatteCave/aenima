@@ -195,7 +195,7 @@ button:disabled { opacity: 0.5; cursor: default; }
   margin-bottom: 18px;
 }
 
-.mode-row, .presets, .actions {
+.mode-row, .actions {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -300,7 +300,18 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .clock span { color: var(--muted); font-size: 0.85rem; }
 
-.presets { justify-content: center; margin-bottom: 12px; }
+.presets {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin-bottom: 12px;
+}
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
 .custom { margin: 0 auto 12px; width: min(180px, 100%); }
 .actions { justify-content: center; margin-top: 8px; }
 .actions .primary, .actions .ghost { min-width: 132px; }
@@ -318,17 +329,6 @@ button:disabled { opacity: 0.5; cursor: default; }
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.test-chime {
-  background: rgba(29, 161, 242, 0.1);
-  color: var(--blue);
-  border: 1px solid var(--blue);
-  border-radius: 999px;
-  min-height: 36px;
-  padding: 6px 12px;
-  font-size: 0.86rem;
-  font-weight: 650;
 }
 
 .panel h2, .modal h2 {

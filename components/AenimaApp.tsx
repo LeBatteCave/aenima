@@ -39,7 +39,7 @@ function timeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-function formatClock(totalSeconds: number) {
+function formatClock(totalSeconds: number, padMinutes = false) {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
@@ -47,7 +47,8 @@ function formatClock(totalSeconds: number) {
   if (hours > 0) {
     return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
   }
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+  const minuteText = padMinutes ? String(minutes).padStart(2, "0") : String(minutes);
+  return `${minuteText}:${String(seconds).padStart(2, "0")}`;
 }
 
 function formatTotal(totalSeconds: number) {
@@ -379,12 +380,6 @@ export function AenimaApp({
     await completeSession(saved);
   }
 
-  async function testChime() {
-    await unlockChimeAudio();
-    const result = await playMeditationChime();
-    setStatus(result.played ? "Chime played." : "Could not play the chime.");
-  }
-
   async function onManual(event: FormEvent) {
     event.preventDefault();
     const minutes = Number(manualMinutes);
@@ -562,25 +557,6 @@ export function AenimaApp({
       {tab === "timer" ? (
         <>
           <section className="timer-card">
-            <div className="mode-row" role="tablist" aria-label="Timer mode">
-              <button
-                type="button"
-                className={mode === "countdown" ? "chip selected" : "chip"}
-                disabled={active}
-                onClick={() => setMode("countdown")}
-              >
-                Countdown
-              </button>
-              <button
-                type="button"
-                className={mode === "open" ? "chip selected" : "chip"}
-                disabled={active}
-                onClick={() => setMode("open")}
-              >
-                Open Stopwatch
-              </button>
-            </div>
-
             <div className={`ring-wrap ${phase === "running" ? "running" : ""}`}>
               <svg viewBox="0 0 240 240" className="ring" aria-hidden="true">
                 <circle className="ring-track" cx="120" cy="120" r="108" />
@@ -594,33 +570,51 @@ export function AenimaApp({
                 />
               </svg>
               <div className="clock">
-                <strong>{formatClock(displaySeconds)}</strong>
-                <span>{mode === "countdown" ? "remaining" : phase === "idle" ? "stopwatch" : "elapsed"}</span>
+                <strong>{formatClock(displaySeconds, mode === "open")}</strong>
+                <span>{mode === "countdown" ? "remaining" : "elapsed"}</span>
               </div>
             </div>
 
-            {mode === "countdown" && !active ? (
-              <div className="presets">
-                {PRESETS.map((minutes) => (
+            {!active ? (
+              <div className="presets" role="group" aria-label="Meditation options">
+                <div className="preset-row">
+                  {PRESETS.map((minutes) => (
+                    <button
+                      key={minutes}
+                      type="button"
+                      className={mode === "countdown" && !customOpen && preset === minutes ? "chip selected" : "chip"}
+                      onClick={() => {
+                        setMode("countdown");
+                        setCustomOpen(false);
+                        setPreset(minutes);
+                      }}
+                    >
+                      {minutes} min
+                    </button>
+                  ))}
+                </div>
+                <div className="preset-row">
                   <button
-                    key={minutes}
                     type="button"
-                    className={!customOpen && preset === minutes ? "chip selected" : "chip"}
+                    className={mode === "countdown" && customOpen ? "chip selected" : "chip"}
                     onClick={() => {
-                      setCustomOpen(false);
-                      setPreset(minutes);
+                      setMode("countdown");
+                      setCustomOpen(true);
                     }}
                   >
-                    {minutes} min
+                    Custom
                   </button>
-                ))}
-                <button
-                  type="button"
-                  className={customOpen ? "chip selected" : "chip"}
-                  onClick={() => setCustomOpen(true)}
-                >
-                  Custom
-                </button>
+                  <button
+                    type="button"
+                    className={mode === "open" ? "chip selected" : "chip"}
+                    onClick={() => {
+                      setMode("open");
+                      setCustomOpen(false);
+                    }}
+                  >
+                    Open Stopwatch
+                  </button>
+                </div>
               </div>
             ) : null}
 
@@ -671,9 +665,6 @@ export function AenimaApp({
                 <input type="checkbox" checked={chime} onChange={(event) => setChime(event.target.checked)} />
                 Gentle chime when a countdown ends
               </label>
-              <button type="button" className="test-chime" onClick={() => void testChime()}>
-                Test chime
-              </button>
             </div>
           </section>
 
