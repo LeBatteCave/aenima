@@ -6,6 +6,7 @@ import {
   hashPassword,
   inviteCodesMatch,
   normalizeUsername,
+  usernameLookupKey,
   validNewPassword,
   validUsername,
   verifyPassword,
@@ -47,6 +48,7 @@ export async function ensureAppReady(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   await ensureInviteCode();
+  await renameLegacyOwner();
   const owner = await getOwner();
   if (owner) return;
   const password = getAppPassword();
@@ -55,7 +57,18 @@ async function bootstrap(): Promise<void> {
     `insert into users (id, username, display_name, password_hash, is_owner)
      values ($1, $2, $3, $4, true)
      on conflict do nothing`,
-    [randomUUID(), "planificologue", "Planificologue", await hashPassword(password)],
+    [randomUUID(), "Le Batte Cave", "Le Batte Cave", await hashPassword(password)],
+  );
+}
+
+async function renameLegacyOwner(): Promise<void> {
+  await sql(
+    `update users
+     set username = $1,
+         display_name = $1
+     where is_owner = true
+       and lower(username) = $2`,
+    ["Le Batte Cave", "planificologue"],
   );
 }
 
@@ -102,7 +115,7 @@ export async function findUserByUsername(username: string): Promise<UserRow | nu
      from users
      where lower(username) = $1
      limit 1`,
-    [normalizeUsername(username)],
+    [usernameLookupKey(username)],
   );
   return rows[0] ?? null;
 }
@@ -131,7 +144,7 @@ export async function createInvitedUser(input: {
 
   const username = normalizeUsername(input.username);
   if (!validUsername(username)) {
-    return { error: "Use 3 to 32 letters, numbers, or underscores.", status: 400 };
+    return { error: "Use 3 to 32 letters, numbers, spaces, or underscores.", status: 400 };
   }
   if (!validNewPassword(input.password)) {
     return { error: "Password must be 8 to 128 characters.", status: 400 };

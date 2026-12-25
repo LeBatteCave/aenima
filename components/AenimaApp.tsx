@@ -27,6 +27,12 @@ type Mode = "countdown" | "open";
 type Phase = "idle" | "running" | "paused" | "saving";
 type Tab = "timer" | "history";
 
+type Quote = {
+  id: string;
+  text: string;
+  author: string | null;
+};
+
 const PRESETS = [5, 10, 15, 20, 30];
 
 function timeZone() {
@@ -121,6 +127,14 @@ export function AenimaApp({
   const [manualNote, setManualNote] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingSignOutAll, setPendingSignOutAll] = useState(false);
+  const [quoteOpen, setQuoteOpen] = useState(false);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
+  const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [quoteText, setQuoteText] = useState("");
+  const [quoteAuthor, setQuoteAuthor] = useState("");
+  const [pendingQuoteDelete, setPendingQuoteDelete] = useState<string | null>(null);
+  const lastQuoteIdRef = useRef<string | null>(null);
 
   const startedAtRef = useRef<number | null>(null);
   const accumulatedRef = useRef(0);
@@ -174,6 +188,7 @@ export function AenimaApp({
           if (data.inviteCode) setInviteCode(data.inviteCode);
         })
         .catch(() => undefined);
+      void loadQuotes();
     }
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => undefined);
@@ -305,6 +320,77 @@ export function AenimaApp({
     setElapsed(0);
     setPhase("running");
     void requestWakeLock();
+  }
+
+  async function loadQuotes() {
+    const response = await fetch("/api/quotes", { cache: "no-store" });
+    if (!response.ok) return;
+    const data = (await response.json()) as { quotes: Quote[] };
+    setQuotes(data.quotes);
+  }
+
+  async function beginStart() {
+    if (quoteLoading) return;
+    setQuoteLoading(true);
+    try {
+      const exclude = lastQuoteIdRef.current ? `&exclude=${encodeURIComponent(lastQuoteIdRef.current)}` : "";
+      const response = await fetch(`/api/quotes?random=1${exclude}`, { cache: "no-store" });
+      if (response.status === 401) {
+        window.location.reload();
+        return;
+      }
+      const data = response.ok ? ((await response.json()) as { quote: Quote | null }) : { quote: null };
+      if (!data.quote) {
+        startTimer();
+        return;
+      }
+      lastQuoteIdRef.current = data.quote.id;
+      setActiveQuote(data.quote);
+      setQuoteOpen(true);
+    } catch {
+      startTimer();
+    } finally {
+      setQuoteLoading(false);
+    }
+  }
+
+  function confirmReady() {
+    void unlockChimeAudio();
+    setQuoteOpen(false);
+    setActiveQuote(null);
+    startTimer();
+  }
+
+  async function onAddQuote(event: FormEvent) {
+    event.preventDefault();
+    const response = await fetch("/api/quotes", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: quoteText, author: quoteAuthor }),
+    });
+    const data = (await response.json().catch(() => null)) as { error?: string } | null;
+    if (!response.ok) {
+      setStatus(data?.error || "Could not add that quote.");
+      return;
+    }
+    setQuoteText("");
+    setQuoteAuthor("");
+    await loadQuotes();
+    setStatus("Quote added.");
+  }
+
+  async function removeQuote(id: string) {
+    if (pendingQuoteDelete !== id) {
+      setPendingQuoteDelete(id);
+      return;
+    }
+    const response = await fetch(`/api/quotes/${id}`, { method: "DELETE" });
+    setPendingQuoteDelete(null);
+    if (!response.ok) {
+      setStatus("Could not delete that quote.");
+      return;
+    }
+    await loadQuotes();
   }
 
   function pauseTimer() {
@@ -483,7 +569,7 @@ export function AenimaApp({
     <main className="app">
       <header className="top">
         <div>
-          <p className="eyebrow">{displayName}</p>
+          <p className="eyebrow">{displayName || username}</p>
           <h1>Ænima</h1>
         </div>
         <div className="top-actions">
@@ -597,7 +683,7 @@ export function AenimaApp({
 
             <div className="actions">
               {phase === "idle" ? (
-                <button type="button" className="primary" onClick={startTimer}>
+                <button type="button" className="primary" onClick={() => void beginStart()} disabled={quoteLoading}>
                   Start
                 </button>
               ) : null}
@@ -729,6 +815,49 @@ export function AenimaApp({
                 </div>
               </div>
             ) : null}
+            {isOwner ? (
+              <div className="quote-manager">
+                <p className="eyebrow">Meditation Quotes</p>
+                <ul className="quote-list">
+                  {quotes.map((quote) => (
+                    <li key={quote.id}>
+                      <div>
+                        <strong>{quote.text}</strong>
+                        {quote.author ? <span>{quote.author}</span> : null}
+                      </div>
+                      <button type="button" className="delete" onClick={() => void removeQuote(quote.id)}>
+                        {pendingQuoteDelete === quote.id ? "Confirm" : "Delete"}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <form className="manual" onSubmit={onAddQuote}>
+                  <label className="wide">
+                    Quote
+                    <input
+                      type="text"
+                      maxLength={500}
+                      value={quoteText}
+                      onChange={(event) => setQuoteText(event.target.value)}
+                      required
+                    />
+                  </label>
+                  <label className="wide">
+                    Author
+                    <input
+                      type="text"
+                      maxLength={120}
+                      placeholder="Optional"
+                      value={quoteAuthor}
+                      onChange={(event) => setQuoteAuthor(event.target.value)}
+                    />
+                  </label>
+                  <button type="submit" className="ghost wide">
+                    Add quote
+                  </button>
+                </form>
+              </div>
+            ) : null}
             <form className="manual" onSubmit={onPassword}>
               <label className="wide">
                 Current password
@@ -762,6 +891,32 @@ export function AenimaApp({
                 {pendingSignOutAll ? "Confirm sign out all devices" : "Sign out all devices"}
               </button>
             </div>
+          </section>
+        </div>
+      ) : null}
+
+      {quoteOpen && activeQuote ? (
+        <div className="modal-backdrop quote-backdrop">
+          <section className="modal quote-card" role="dialog" aria-modal="true" aria-labelledby="quote-title">
+            <p className="eyebrow">Before you begin</p>
+            <h2 id="quote-title">A thought for this sit</h2>
+            <blockquote>
+              <p>{activeQuote.text}</p>
+              {activeQuote.author ? <footer>{activeQuote.author}</footer> : null}
+            </blockquote>
+            <button type="button" className="primary" onClick={confirmReady}>
+              I’m ready!
+            </button>
+            <button
+              type="button"
+              className="quote-cancel"
+              onClick={() => {
+                setQuoteOpen(false);
+                setActiveQuote(null);
+              }}
+            >
+              Cancel
+            </button>
           </section>
         </div>
       ) : null}

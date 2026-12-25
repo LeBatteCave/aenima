@@ -20,11 +20,16 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 export function normalizeUsername(value: string): string {
-  return value.trim().toLowerCase();
+  return value.trim().replace(/\s+/g, " ");
+}
+
+export function usernameLookupKey(value: string): string {
+  return normalizeUsername(value).toLowerCase();
 }
 
 export function validUsername(value: string): boolean {
-  return /^[a-z0-9_]{3,32}$/.test(value);
+  const key = usernameLookupKey(value);
+  return key.length >= 3 && key.length <= 32 && /^[a-z0-9_]+(?: [a-z0-9_]+)*$/.test(key);
 }
 
 export function validNewPassword(value: string): boolean {
