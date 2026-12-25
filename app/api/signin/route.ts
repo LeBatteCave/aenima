@@ -7,7 +7,7 @@ import {
   readJson,
   recordAuthFailure,
 } from "@/lib/guard";
-import { normalizeUsername } from "@/lib/password";
+import { usernameLookupKey } from "@/lib/password";
 import { authenticateUser, ensureAppReady } from "@/lib/users";
 
 export const runtime = "nodejs";
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
   const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
   const username = typeof record.username === "string" ? record.username : "";
   const password = typeof record.password === "string" ? record.password : "";
-  const accountKey = `signin:user:${normalizeUsername(username).slice(0, 64) || "unknown"}`;
+  const accountKey = `signin:user:${usernameLookupKey(username).slice(0, 64) || "unknown"}`;
   const keys = [accountKey, "signin:global"];
 
   if (await authLocked(keys)) {

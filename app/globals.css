@@ -386,10 +386,63 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .modal {
   width: min(440px, 100%);
+  max-height: min(86dvh, 760px);
+  overflow: auto;
   padding: 22px 20px 20px;
   display: grid;
   gap: 16px;
 }
+
+.quote-backdrop { place-items: center; z-index: 30; }
+
+.quote-card { text-align: center; }
+
+.quote-card blockquote {
+  margin: 0;
+  padding: 8px 4px 4px;
+}
+
+.quote-card blockquote p {
+  margin: 0;
+  color: var(--yellow);
+  font-size: 1.25rem;
+  line-height: 1.45;
+}
+
+.quote-card footer {
+  margin-top: 12px;
+  color: var(--blue);
+}
+
+.quote-cancel {
+  background: transparent;
+  color: var(--muted);
+  padding: 8px;
+}
+
+.quote-manager { display: grid; gap: 12px; }
+
+.quote-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.quote-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: flex-start;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.quote-list strong, .quote-list span { display: block; }
+.quote-list span { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
 
 .modal-head {
   display: flex;
