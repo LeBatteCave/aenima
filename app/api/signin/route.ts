@@ -8,7 +8,8 @@ import {
   recordAuthFailure,
 } from "@/lib/guard";
 import { usernameLookupKey } from "@/lib/password";
-import { authenticateUser, ensureAppReady } from "@/lib/users";
+import { isLang } from "@/lib/i18n";
+import { authenticateUser, ensureAppReady, setUserLanguage } from "@/lib/users";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,6 +56,10 @@ export async function POST(request: Request) {
   }
 
   await clearAccountFailures(accountKey);
+  if (!user.language && isLang(record.language)) {
+    await setUserLanguage(user.id, record.language);
+    user.language = record.language;
+  }
   const value = await issueSession(user.id);
   const response = json({ ok: true, user });
   response.headers.append("set-cookie", sessionCookieHeader(value, request));

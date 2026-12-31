@@ -1,6 +1,7 @@
 import { issueSession, sessionCookieHeader } from "@/lib/auth";
 import { authLocked, csrfAllowed, json, readJson, recordAuthFailure } from "@/lib/guard";
-import { createInvitedUser } from "@/lib/users";
+import { isLang } from "@/lib/i18n";
+import { createInvitedUser, setUserLanguage } from "@/lib/users";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,10 @@ export async function POST(request: Request) {
     return json({ error: result.error || "Could not create account" }, result.status);
   }
 
+  if (isLang(record.language)) {
+    await setUserLanguage(result.user.id, record.language);
+    result.user.language = record.language;
+  }
   const value = await issueSession(result.user.id);
   const response = json({ ok: true, user: result.user }, 201);
   response.headers.append("set-cookie", sessionCookieHeader(value, request));
