@@ -1,4 +1,7 @@
 import type { Metadata, Viewport } from "next";
+import { cookies, headers } from "next/headers";
+import { SESSION_COOKIE, getSessionUser } from "@/lib/auth";
+import { isLang, langFromAcceptLanguage, LANG_COOKIE } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -25,13 +28,19 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  maximumScale: 1,
   viewportFit: "cover",
   themeColor: "#000000",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const jar = await cookies();
+  const headerStore = await headers();
+  const user = await getSessionUser(jar.get(SESSION_COOKIE)?.value);
+  const cookie = jar.get(LANG_COOKIE)?.value;
+  const lang = user?.language ?? (isLang(cookie) ? cookie : langFromAcceptLanguage(headerStore.get("accept-language")));
   return (
-    <html lang="en">
+    <html lang={lang === "fr" ? "fr-CA" : "en"}>
       <head>
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

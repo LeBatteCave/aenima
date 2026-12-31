@@ -136,29 +136,10 @@ export function currentStreak(daysDesc: string[], today: string): number {
   return streak;
 }
 
-export function parseNote(value: unknown): string | null {
-  if (value == null) return null;
-  if (typeof value !== "string") throw new Error("invalid_note");
-  const note = value.trim();
-  if (note.length === 0) return null;
-  if (note.length > 280) throw new Error("invalid_note");
-  return note;
-}
-
 export function parseDuration(value: unknown): number {
   const duration = typeof value === "number" ? value : Number(value);
-  if (!Number.isInteger(duration) || duration < 1 || duration > 43200) {
+  if (!Number.isInteger(duration) || duration < 1 || duration > 46740) {
     throw new Error("invalid_duration");
   }
   return duration;
-}
-
-export function parseCompletedAt(value: unknown): Date {
-  if (typeof value !== "string") throw new Error("invalid_date");
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) throw new Error("invalid_date");
-  const min = Date.parse("2000-01-01T00:00:00Z");
-  const max = Date.now() + 24 * 60 * 60 * 1000;
-  if (date.getTime() < min || date.getTime() > max) throw new Error("invalid_date");
-  return date;
 }

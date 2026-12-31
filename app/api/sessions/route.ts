@@ -6,9 +6,7 @@ import {
   loadCommunity,
   loadStats,
   normalizeTimeZone,
-  parseCompletedAt,
   parseDuration,
-  parseNote,
   viewSession,
   type SessionRow,
 } from "@/lib/sessions";
@@ -48,15 +46,13 @@ export async function POST(request: Request) {
 
   try {
     const record = body as Record<string, unknown>;
-    const completedAt = parseCompletedAt(record.completedAt ?? record.startedAt);
     const durationSeconds = parseDuration(record.durationSeconds);
-    const note = parseNote(record.note);
     const id = randomUUID();
     const rows = await sql<SessionRow>(
       `insert into meditation_sessions (id, user_id, completed_at, duration_seconds, note)
        values ($1, $2, $3, $4, $5)
        returning id, completed_at, duration_seconds, note`,
-      [id, user.id, completedAt.toISOString(), durationSeconds, note],
+      [id, user.id, new Date().toISOString(), durationSeconds, null],
     );
     const timeZone = normalizeTimeZone(typeof record.timeZone === "string" ? record.timeZone : null);
     const [stats, community] = await Promise.all([loadStats(user.id, timeZone), loadCommunity()]);

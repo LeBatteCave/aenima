@@ -1,7 +1,28 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { TrainingPanel } from "@/components/TrainingPanel";
+import { WeightPanel } from "@/components/WeightPanel";
+import { WheelColumn } from "@/components/WheelColumn";
 import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
+import {
+  formatDay,
+  formatTotal,
+  formatWhen,
+  langFromTags,
+  messages,
+  translateApiError,
+  type Lang,
+} from "@/lib/i18n";
+import { persistLangLocal, readStoredLang } from "@/lib/lang-client";
+import {
+  DEFAULT_TIMED_SECONDS,
+  isTimedSeconds,
+  joinTimedSeconds,
+  splitTimedSeconds,
+} from "@/lib/duration";
+import { persistTimedLocal, readStoredTimed } from "@/lib/duration-client";
+import { DEFAULT_WEIGHT_UNIT, isWeightUnit, type WeightUnit } from "@/lib/units";
 
 type Session = {
   id: string;
@@ -25,15 +46,13 @@ type Community = {
 
 type Mode = "countdown" | "open";
 type Phase = "idle" | "running" | "paused" | "saving";
-type Tab = "timer" | "history";
+type Tab = "timer" | "history" | "training" | "weight";
 
 type Quote = {
   id: string;
   text: string;
   author: string | null;
 };
-
-const PRESETS = [5, 10, 15, 20, 30];
 
 function timeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -51,51 +70,30 @@ function formatClock(totalSeconds: number, padMinutes = false) {
   return `${minuteText}:${String(seconds).padStart(2, "0")}`;
 }
 
-function formatTotal(totalSeconds: number) {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  if (safe === 0) return "0 min";
-  if (safe < 60) return `${safe}s`;
-  const minutes = Math.floor(safe / 60);
-  const hours = Math.floor(minutes / 60);
-  const rem = minutes % 60;
-  if (hours === 0) return `${minutes} min`;
-  return `${hours}h ${rem}m`;
-}
-
-function formatDay(iso: string) {
-  return new Date(iso).toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function todayInput() {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
-}
-
 type WakeLockSentinel = { release: () => Promise<void> };
 
 export function AenimaApp({
   username,
   displayName,
   isOwner,
+  initialLang,
+  savedLang,
+  savedTimedSeconds,
+  savedWeightUnit,
 }: {
   username: string;
   displayName: string;
   isOwner: boolean;
+  initialLang: Lang;
+  savedLang: Lang | null;
+  savedTimedSeconds: number | null;
+  savedWeightUnit: WeightUnit;
 }) {
+  const initialTimed = splitTimedSeconds(
+    isTimedSeconds(savedTimedSeconds) ? savedTimedSeconds : DEFAULT_TIMED_SECONDS,
+  );
+  const [lang, setLang] = useState<Lang>(savedLang ?? initialLang);
+  const [unit, setUnit] = useState<WeightUnit>(isWeightUnit(savedWeightUnit) ? savedWeightUnit : DEFAULT_WEIGHT_UNIT);
   const [tab, setTab] = useState<Tab>("timer");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [stats, setStats] = useState<Stats>({
@@ -111,27 +109,27 @@ export function AenimaApp({
   });
   const [inviteCode, setInviteCode] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
-  const [loadError, setLoadError] = useState("");
+  const [loadError, setLoadError] = useState(false);
   const [mode, setMode] = useState<Mode>("countdown");
-  const [preset, setPreset] = useState(10);
-  const [customMinutes, setCustomMinutes] = useState("12");
-  const [customOpen, setCustomOpen] = useState(false);
+  const [hours, setHours] = useState(initialTimed.hours);
+  const [minutes, setMinutes] = useState(initialTimed.minutes);
   const [phase, setPhase] = useState<Phase>("idle");
   const [elapsed, setElapsed] = useState(0);
-  const [chime, setChime] = useState(true);
   const [status, setStatus] = useState("");
-  const [manualOpen, setManualOpen] = useState(false);
-  const [manualDate, setManualDate] = useState(todayInput);
-  const [manualMinutes, setManualMinutes] = useState("10");
-  const [manualNote, setManualNote] = useState("");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [pendingSignOutAll, setPendingSignOutAll] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [activeQuote, setActiveQuote] = useState<Quote | null>(null);
   const lastQuoteIdRef = useRef<string | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  const langRef = useRef<Lang>(savedLang ?? initialLang);
+  const t = messages(lang);
+  langRef.current = lang;
 
   const startedAtRef = useRef<number | null>(null);
   const accumulatedRef = useRef(0);
@@ -141,24 +139,29 @@ export function AenimaApp({
   const phaseRef = useRef<Phase>("idle");
   const modeRef = useRef<Mode>("countdown");
   const targetSecondsRef = useRef(10 * 60);
-  const chimeRef = useRef(true);
   const wakeLockRef = useRef<WakeLockSentinel | null>(null);
 
   phaseRef.current = phase;
   modeRef.current = mode;
-  chimeRef.current = chime;
 
   const targetSeconds = useMemo(() => {
     if (mode === "open") return 0;
-    if (customOpen) {
-      const minutes = Number(customMinutes);
-      if (!Number.isFinite(minutes)) return preset * 60;
-      return Math.min(180, Math.max(1, Math.round(minutes))) * 60;
-    }
-    return preset * 60;
-  }, [mode, customOpen, customMinutes, preset]);
+    return (hours * 60 + minutes) * 60;
+  }, [mode, hours, minutes]);
 
   targetSecondsRef.current = targetSeconds;
+  const timedReady = mode === "open" || targetSeconds > 0;
+
+  const copy = useCallback(() => messages(langRef.current), []);
+
+  const saveLanguage = useCallback(async (next: Lang) => {
+    const response = await fetch("/api/account/language", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ language: next }),
+    });
+    if (!response.ok) setStatus(messages(next).languageSaveFailed);
+  }, []);
 
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/sessions?tz=${encodeURIComponent(timeZone())}`, {
@@ -176,7 +179,37 @@ export function AenimaApp({
   }, []);
 
   useEffect(() => {
-    refresh().catch(() => setLoadError("Could not load your log."));
+    const stored = readStoredLang();
+    const browser = langFromTags(navigator.languages?.length ? navigator.languages : [navigator.language]);
+    const next = savedLang ?? stored ?? initialLang ?? browser;
+    setLang(next);
+    persistLangLocal(next);
+    if (savedLang !== next) void saveLanguage(next);
+  }, [initialLang, savedLang, saveLanguage]);
+
+  useEffect(() => {
+    const stored = readStoredTimed();
+    const next = isTimedSeconds(savedTimedSeconds)
+      ? savedTimedSeconds
+      : stored ?? DEFAULT_TIMED_SECONDS;
+    const split = splitTimedSeconds(next);
+    setHours(split.hours);
+    setMinutes(split.minutes);
+    if (isTimedSeconds(next) && next !== DEFAULT_TIMED_SECONDS) persistTimedLocal(next);
+    if (!isTimedSeconds(savedTimedSeconds) && stored) {
+      persistTimedLocal(stored);
+      void fetch("/api/account/duration", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ seconds: stored }),
+      });
+    } else if (isTimedSeconds(savedTimedSeconds)) {
+      persistTimedLocal(savedTimedSeconds);
+    }
+  }, [savedTimedSeconds]);
+
+  useEffect(() => {
+    refresh().catch(() => setLoadError(true));
     if (isOwner) {
       fetch("/api/account", { cache: "no-store" })
         .then(async (response) => {
@@ -196,6 +229,51 @@ export function AenimaApp({
     const id = window.setTimeout(() => setStatus(""), 2400);
     return () => window.clearTimeout(id);
   }, [status]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const menu = menuRef.current;
+    const items = () => Array.from(menu?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []);
+    items()[0]?.focus();
+
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuOpen(false);
+        menuButtonRef.current?.focus();
+        return;
+      }
+      const list = items();
+      if (list.length === 0) return;
+      const index = list.indexOf(document.activeElement as HTMLElement);
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        list[(index + 1) % list.length]?.focus();
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        list[(index - 1 + list.length) % list.length]?.focus();
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        list[0]?.focus();
+      } else if (event.key === "End") {
+        event.preventDefault();
+        list[list.length - 1]?.focus();
+      }
+    };
+
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (menu?.contains(target) || menuButtonRef.current?.contains(target)) return;
+      setMenuOpen(false);
+    };
+
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointer);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointer);
+    };
+  }, [menuOpen]);
 
   const releaseWakeLock = useCallback(async () => {
     const lock = wakeLockRef.current;
@@ -255,14 +333,12 @@ export function AenimaApp({
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [completeIfDue, currentElapsed, requestWakeLock]);
 
-  async function saveSession(durationSeconds: number, completedAt: string, note?: string) {
+  async function saveSession(durationSeconds: number) {
     const response = await fetch("/api/sessions", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        completedAt,
         durationSeconds,
-        note: note || undefined,
         timeZone: timeZone(),
       }),
     });
@@ -281,12 +357,12 @@ export function AenimaApp({
     setPhase("saving");
     phaseRef.current = "saving";
     void releaseWakeLock();
-    if (chimeRef.current && modeRef.current === "countdown") void playMeditationChime();
+    if (modeRef.current === "countdown") void playMeditationChime();
     try {
-      await saveSession(Math.max(1, Math.round(durationSeconds)), new Date().toISOString());
-      setStatus("Session saved.");
+      await saveSession(Math.max(1, Math.round(durationSeconds)));
+      setStatus(copy().sessionSaved);
     } catch {
-      setStatus("Could not save. Try Finish & Save again.");
+      setStatus(copy().saveFailed);
       finishingRef.current = false;
       setPhase("paused");
       return;
@@ -305,9 +381,22 @@ export function AenimaApp({
     void releaseWakeLock();
   }
 
+  function rememberTimedDuration() {
+    if (modeRef.current !== "countdown") return;
+    const seconds = joinTimedSeconds(hours, minutes);
+    if (!isTimedSeconds(seconds)) return;
+    persistTimedLocal(seconds);
+    void fetch("/api/account/duration", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ seconds }),
+    });
+  }
+
   function startTimer() {
     setStatus("");
     void unlockChimeAudio();
+    rememberTimedDuration();
     accumulatedRef.current = 0;
     startedAtRef.current = Date.now();
     remainingMsRef.current = targetSeconds * 1000;
@@ -319,11 +408,11 @@ export function AenimaApp({
   }
 
   async function beginStart() {
-    if (quoteLoading) return;
+    if (quoteLoading || !timedReady) return;
     setQuoteLoading(true);
     try {
       const exclude = lastQuoteIdRef.current ? `&exclude=${encodeURIComponent(lastQuoteIdRef.current)}` : "";
-      const response = await fetch(`/api/quotes?random=1${exclude}`, { cache: "no-store" });
+      const response = await fetch(`/api/quotes?random=1&lang=${langRef.current}${exclude}`, { cache: "no-store" });
       if (response.status === 401) {
         window.location.reload();
         return;
@@ -380,26 +469,16 @@ export function AenimaApp({
     await completeSession(saved);
   }
 
-  async function onManual(event: FormEvent) {
-    event.preventDefault();
-    const minutes = Number(manualMinutes);
-    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 720) {
-      setStatus("Enter a duration between 1 and 720 minutes.");
-      return;
-    }
-    const completed = new Date(`${manualDate}T12:00:00`);
-    if (Number.isNaN(completed.getTime())) {
-      setStatus("Choose a valid date.");
-      return;
-    }
-    setStatus("");
-    try {
-      await saveSession(Math.round(minutes * 60), completed.toISOString(), manualNote);
-      setManualNote("");
-      setStatus("Session logged.");
-    } catch {
-      setStatus("Could not log that session.");
-    }
+  function chooseHours(next: number) {
+    if (phaseRef.current !== "idle") return;
+    setHours(next);
+    setMode("countdown");
+  }
+
+  function chooseMinutes(next: number) {
+    if (phaseRef.current !== "idle") return;
+    setMinutes(next);
+    setMode("countdown");
   }
 
   async function signOut(allDevices: boolean) {
@@ -411,7 +490,7 @@ export function AenimaApp({
       method: "POST",
     });
     if (!response.ok && response.status !== 401) {
-      setStatus("Could not sign out.");
+      setStatus(t.signOutFailed);
       setPendingSignOutAll(false);
       return;
     }
@@ -428,10 +507,26 @@ export function AenimaApp({
     });
     setPendingDelete(null);
     if (!response.ok) {
-      setStatus("Could not delete that session.");
+      setStatus(t.deleteFailed);
       return;
     }
     await refresh();
+  }
+
+  async function chooseLang(next: Lang) {
+    setLang(next);
+    persistLangLocal(next);
+    await saveLanguage(next);
+  }
+
+  async function chooseUnit(next: WeightUnit) {
+    setUnit(next);
+    const response = await fetch("/api/account/unit", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ unit: next }),
+    });
+    if (!response.ok) setStatus(t.unitSaveFailed);
   }
 
   const displaySeconds =
@@ -449,7 +544,7 @@ export function AenimaApp({
     if (!inviteCode) return;
     try {
       await navigator.clipboard.writeText(inviteCode);
-      setStatus("Invite code copied.");
+      setStatus(t.inviteCopied);
     } catch {
       setStatus(inviteCode);
     }
@@ -458,12 +553,12 @@ export function AenimaApp({
   async function regenerateInvite() {
     const response = await fetch("/api/account/invite", { method: "POST" });
     if (!response.ok) {
-      setStatus("Could not regenerate the invite code.");
+      setStatus(t.inviteRegenerateFailed);
       return;
     }
     const data = (await response.json()) as { inviteCode: string };
     setInviteCode(data.inviteCode);
-    setStatus("Invite code regenerated.");
+    setStatus(t.inviteRegenerated);
   }
 
   async function onPassword(event: FormEvent) {
@@ -475,253 +570,252 @@ export function AenimaApp({
     });
     const data = (await response.json().catch(() => null)) as { error?: string } | null;
     if (!response.ok) {
-      setStatus(data?.error || "Could not update password.");
+      setStatus(translateApiError(lang, data?.error, t.passwordUpdateFailed));
       return;
     }
     setCurrentPassword("");
     setNewPassword("");
-    setStatus("Password updated. Other devices were signed out.");
+    setStatus(t.passwordUpdated);
   }
-
-  const manualForm = (
-    <form className="manual" onSubmit={onManual}>
-      <label>
-        Date
-        <input type="date" value={manualDate} onChange={(event) => setManualDate(event.target.value)} required />
-      </label>
-      <label>
-        Minutes
-        <input
-          type="number"
-          min={1}
-          max={720}
-          value={manualMinutes}
-          onChange={(event) => setManualMinutes(event.target.value)}
-          required
-        />
-      </label>
-      <label className="wide">
-        Note
-        <input
-          type="text"
-          maxLength={280}
-          placeholder="Optional"
-          value={manualNote}
-          onChange={(event) => setManualNote(event.target.value)}
-        />
-      </label>
-      <button type="submit" className="ghost wide">
-        Save session
-      </button>
-    </form>
-  );
 
   return (
     <main className="app">
       <header className="top">
-        <div>
-          <p className="eyebrow">{displayName || username}</p>
-          <h1>Ænima</h1>
-        </div>
-        <div className="top-actions">
-          <button type="button" className="account-link" onClick={() => setAccountOpen(true)}>
-            Account
-          </button>
-          <div className="mark small" aria-hidden="true">
-            <span>Æ</span>
+        <div className="top-identity">
+          <div className="menu-wrap">
+            <button
+              ref={menuButtonRef}
+              type="button"
+              className="menu-logo"
+              aria-label={t.menu}
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
+              aria-controls="app-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <svg className="logo-house" viewBox="0 0 44 44" aria-hidden="true">
+                <path d="M22 3.2 2.4 19.2h4.4V41h30.4V19.2h4.4L22 3.2Z" fill="#ffffff" />
+              </svg>
+              <span aria-hidden="true">Æ</span>
+            </button>
+            {menuOpen ? (
+              <div
+                ref={menuRef}
+                id="app-menu"
+                className="app-menu"
+                role="menu"
+                aria-label={t.menu}
+              >
+                {(
+                  [
+                    ["timer", t.timer],
+                    ["history", t.history],
+                    ["training", t.training],
+                    ["weight", t.weight],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitem"
+                    className={!accountOpen && tab === id ? "menu-item selected" : "menu-item"}
+                    aria-current={!accountOpen && tab === id ? "page" : undefined}
+                    onClick={() => {
+                      setTab(id);
+                      setAccountOpen(false);
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+                <div className="menu-lang" role="group" aria-label={t.language}>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={lang === "en" ? "menu-item selected" : "menu-item"}
+                    onClick={() => {
+                      void chooseLang("en");
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {t.english}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={lang === "fr" ? "menu-item selected" : "menu-item"}
+                    onClick={() => {
+                      void chooseLang("fr");
+                      setMenuOpen(false);
+                    }}
+                  >
+                    {t.french}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={accountOpen ? "menu-item selected" : "menu-item"}
+                  onClick={() => {
+                    setAccountOpen(true);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {t.account}
+                </button>
+              </div>
+            ) : null}
           </div>
+          <p className="eyebrow username">{displayName || username}</p>
         </div>
+        <h1>Ænima</h1>
       </header>
 
-      <div className="tabs" role="tablist" aria-label="Ænima">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "timer"}
-          className={tab === "timer" ? "tab selected" : "tab"}
-          onClick={() => setTab("timer")}
-        >
-          Timer
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "history"}
-          className={tab === "history" ? "tab selected" : "tab"}
-          onClick={() => setTab("history")}
-        >
-          History
-        </button>
-      </div>
-
       {tab === "timer" ? (
-        <>
-          <section className="timer-card">
-            <div className={`ring-wrap ${phase === "running" ? "running" : ""}`}>
-              <svg viewBox="0 0 240 240" className="ring" aria-hidden="true">
-                <circle className="ring-track" cx="120" cy="120" r="108" />
-                <circle
-                  className="ring-progress"
-                  cx="120"
-                  cy="120"
-                  r="108"
-                  strokeDasharray={ring}
-                  strokeDashoffset={ring * (1 - progress)}
-                />
-              </svg>
-              <div className="clock">
-                <strong>{formatClock(displaySeconds, mode === "open")}</strong>
-                <span>{mode === "countdown" ? "remaining" : "elapsed"}</span>
-              </div>
+        <section className="timer-card">
+          <div className={`ring-wrap ${phase === "running" ? "running" : ""}`}>
+            <svg viewBox="0 0 240 240" className="ring" aria-hidden="true">
+              <circle className="ring-track" cx="120" cy="120" r="108" />
+              <circle
+                className="ring-progress"
+                cx="120"
+                cy="120"
+                r="108"
+                strokeDasharray={ring}
+                strokeDashoffset={ring * (1 - progress)}
+              />
+            </svg>
+            <div className="clock">
+              <strong>{formatClock(displaySeconds, mode === "open")}</strong>
+              <span>{mode === "countdown" ? t.remaining : t.elapsed}</span>
             </div>
+          </div>
 
-            {!active ? (
-              <div className="presets" role="group" aria-label="Meditation options">
-                <div className="preset-row">
-                  {PRESETS.map((minutes) => (
-                    <button
-                      key={minutes}
-                      type="button"
-                      className={mode === "countdown" && !customOpen && preset === minutes ? "chip selected" : "chip"}
-                      onClick={() => {
-                        setMode("countdown");
-                        setCustomOpen(false);
-                        setPreset(minutes);
-                      }}
-                    >
-                      {minutes} min
-                    </button>
-                  ))}
-                </div>
-                <div className="preset-row">
-                  <button
-                    type="button"
-                    className={mode === "countdown" && customOpen ? "chip selected" : "chip"}
-                    onClick={() => {
-                      setMode("countdown");
-                      setCustomOpen(true);
-                    }}
-                  >
-                    Custom
-                  </button>
-                  <button
-                    type="button"
-                    className={mode === "open" ? "chip selected" : "chip"}
-                    onClick={() => {
-                      setMode("open");
-                      setCustomOpen(false);
-                    }}
-                  >
-                    Open Stopwatch
-                  </button>
-                </div>
-              </div>
-            ) : null}
-
-            {mode === "countdown" && customOpen && !active ? (
-              <label className="custom">
-                Minutes
-                <input
-                  type="number"
-                  min={1}
-                  max={180}
-                  value={customMinutes}
-                  onChange={(event) => setCustomMinutes(event.target.value)}
-                />
-              </label>
-            ) : null}
-
-            <div className="actions">
-              {phase === "idle" ? (
-                <button type="button" className="primary" onClick={() => void beginStart()} disabled={quoteLoading}>
-                  Start
-                </button>
-              ) : null}
-              {phase === "running" ? (
-                <button type="button" className="ghost" onClick={pauseTimer}>
-                  Pause
-                </button>
-              ) : null}
-              {phase === "paused" ? (
-                <button type="button" className="primary" onClick={resumeTimer}>
-                  Resume
-                </button>
-              ) : null}
-              {phase === "paused" || phase === "running" ? (
-                <button type="button" className="ghost" onClick={() => void finishAndSave()}>
-                  Finish & Save
-                </button>
-              ) : null}
-              {phase === "paused" || phase === "running" ? (
-                <button type="button" className="ghost" onClick={resetTimer}>
-                  Reset
-                </button>
-              ) : null}
-              {phase === "saving" ? <p className="status">Saving…</p> : null}
+          <div className="duration-picker" role="group" aria-label={t.meditationOptions}>
+            <div className="wheels">
+              <WheelColumn
+                min={0}
+                max={12}
+                value={hours}
+                onChange={chooseHours}
+                disabled={active}
+                label={t.hours}
+                ariaLabel={t.hoursWheel}
+              />
+              <WheelColumn
+                min={0}
+                max={59}
+                value={minutes}
+                onChange={chooseMinutes}
+                disabled={active}
+                label={t.minutes}
+                ariaLabel={t.minutesWheel}
+              />
             </div>
-
-            <div className="chime">
-              <label>
-                <input type="checkbox" checked={chime} onChange={(event) => setChime(event.target.checked)} />
-                Gentle chime when a countdown ends
-              </label>
-            </div>
-          </section>
-
-          <section className="panel compact-log">
-            <button type="button" className="account-toggle" onClick={() => setManualOpen((open) => !open)}>
-              {manualOpen ? "Hide past session" : "Log a past session"}
+            <button
+              type="button"
+              className={mode === "open" ? "chip selected stopwatch" : "chip stopwatch"}
+              disabled={active}
+              onClick={() => setMode("open")}
+            >
+              {t.stopwatch}
             </button>
-            {manualOpen ? manualForm : null}
-          </section>
-        </>
+          </div>
+
+          <div className="actions">
+            {phase === "idle" ? (
+              <button
+                type="button"
+                className="primary"
+                onClick={() => void beginStart()}
+                disabled={quoteLoading || !timedReady}
+              >
+                {t.start}
+              </button>
+            ) : null}
+            {phase === "running" ? (
+              <button type="button" className="ghost" onClick={pauseTimer}>
+                {t.pause}
+              </button>
+            ) : null}
+            {phase === "paused" ? (
+              <button type="button" className="primary" onClick={resumeTimer}>
+                {t.resume}
+              </button>
+            ) : null}
+            {phase === "paused" || phase === "running" ? (
+              <button type="button" className="ghost" onClick={() => void finishAndSave()}>
+                {t.finishSave}
+              </button>
+            ) : null}
+            {phase === "paused" || phase === "running" ? (
+              <button type="button" className="ghost" onClick={resetTimer}>
+                {t.reset}
+              </button>
+            ) : null}
+            {phase === "saving" ? <p className="status">{t.saving}</p> : null}
+          </div>
+        </section>
+      ) : tab === "training" ? (
+        <TrainingPanel lang={lang} unit={unit} onStatus={setStatus} />
+      ) : tab === "weight" ? (
+        <WeightPanel lang={lang} unit={unit} onStatus={setStatus} />
       ) : (
         <>
           <section className="totals">
-            <p className="eyebrow">Since you started</p>
-            <p className="total">{formatTotal(stats.totalSeconds)}</p>
+            <p className="eyebrow">{t.sinceYouStarted}</p>
+            <p className="total">{formatTotal(stats.totalSeconds, lang)}</p>
             <div className="meta">
               <span>
-                {stats.sessionCount} {stats.sessionCount === 1 ? "session" : "sessions"}
+                {stats.sessionCount} {stats.sessionCount === 1 ? t.session : t.sessions}
               </span>
-              <span>{stats.startedOn ? `Started ${formatDay(stats.startedOn)}` : "No start date yet"}</span>
-              <span>Streak {stats.streak}</span>
+              <span>{stats.startedOn ? `${t.started} ${formatDay(stats.startedOn, lang)}` : t.noStartDate}</span>
+              <span>
+                {t.streak} {stats.streak}
+              </span>
             </div>
           </section>
 
           <section className="panel community">
-            <p className="eyebrow">All users</p>
-            <h2>Community total</h2>
-            <p className="total community-total">{formatTotal(community.totalSeconds)}</p>
+            <p className="eyebrow">{t.allUsers}</p>
+            <h2>{t.communityTotal}</h2>
+            <p className="total community-total">{formatTotal(community.totalSeconds, lang)}</p>
             <div className="meta">
               <span>
-                {community.sessionCount} {community.sessionCount === 1 ? "session" : "sessions"}
+                {community.sessionCount} {community.sessionCount === 1 ? t.session : t.sessions}
               </span>
               <span>
-                {community.meditatorCount} {community.meditatorCount === 1 ? "meditator" : "meditators"}
+                {community.meditatorCount} {community.meditatorCount === 1 ? t.meditator : t.meditators}
               </span>
             </div>
           </section>
 
           <section className="panel">
-            <h2>Log a past session</h2>
-            {manualForm}
-          </section>
-
-          <section className="panel">
-            <h2>History</h2>
-            {loadError ? <p className="error">{loadError}</p> : null}
-            {sessions.length === 0 ? <p className="empty">No sessions yet.</p> : null}
+            <h2>{t.history}</h2>
+            {loadError ? <p className="error">{t.loadLogError}</p> : null}
+            {sessions.length === 0 ? <p className="empty">{t.noSessions}</p> : null}
             <ul className="history">
               {sessions.map((session) => (
                 <li key={session.id}>
                   <div>
-                    <strong>{formatTotal(session.durationSeconds)}</strong>
-                    <span>{formatWhen(session.completedAt)}</span>
+                    <strong>{formatTotal(session.durationSeconds, lang)}</strong>
+                    <span>{formatWhen(session.completedAt, lang)}</span>
                     {session.note ? <em>{session.note}</em> : null}
                   </div>
-                  <button type="button" className="delete" onClick={() => void removeSession(session.id)}>
-                    {pendingDelete === session.id ? "Confirm" : "Delete"}
+                  <button
+                    type="button"
+                    className={pendingDelete === session.id ? "delete confirming" : "delete"}
+                    aria-label={pendingDelete === session.id ? t.confirm : t.deleteSession}
+                    onClick={() => void removeSession(session.id)}
+                  >
+                    {pendingDelete === session.id ? (
+                      t.confirm
+                    ) : (
+                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                        <path d="M3.2 3.2l9.6 9.6M12.8 3.2L3.2 12.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                      </svg>
+                    )}
                   </button>
                 </li>
               ))}
@@ -741,30 +835,41 @@ export function AenimaApp({
           >
             <div className="modal-head">
               <div>
-                <p className="eyebrow">Account</p>
+                <p className="eyebrow">{t.account}</p>
                 <h2 id="account-title">{username}</h2>
               </div>
               <button type="button" className="ghost" onClick={() => setAccountOpen(false)}>
-                Close
+                {t.close}
               </button>
+            </div>
+            <div className="lang-block">
+              <p>{t.unit}</p>
+              <div className="lang-switch" role="group" aria-label={t.unit}>
+                <button type="button" className={unit === "lb" ? "chip selected" : "chip"} onClick={() => void chooseUnit("lb")}>
+                  {t.pounds}
+                </button>
+                <button type="button" className={unit === "kg" ? "chip selected" : "chip"} onClick={() => void chooseUnit("kg")}>
+                  {t.kilograms}
+                </button>
+              </div>
             </div>
             {isOwner ? (
               <div className="invite-box">
-                <p className="eyebrow">Invite code</p>
-                <p className="invite-code">{inviteCode || "Loading…"}</p>
+                <p className="eyebrow">{t.inviteCode}</p>
+                <p className="invite-code">{inviteCode || t.loading}</p>
                 <div className="actions">
                   <button type="button" className="ghost" onClick={() => void copyInvite()}>
-                    Copy
+                    {t.copy}
                   </button>
                   <button type="button" className="ghost" onClick={() => void regenerateInvite()}>
-                    Regenerate invite code
+                    {t.regenerateInvite}
                   </button>
                 </div>
               </div>
             ) : null}
             <form className="manual" onSubmit={onPassword}>
               <label className="wide">
-                Current password
+                {t.currentPassword}
                 <input
                   type="password"
                   autoComplete="current-password"
@@ -774,7 +879,7 @@ export function AenimaApp({
                 />
               </label>
               <label className="wide">
-                New password
+                {t.newPassword}
                 <input
                   type="password"
                   autoComplete="new-password"
@@ -784,15 +889,15 @@ export function AenimaApp({
                 />
               </label>
               <button type="submit" className="ghost wide">
-                Change password
+                {t.changePassword}
               </button>
             </form>
             <div className="account-actions">
               <button type="button" className="ghost" onClick={() => void signOut(false)}>
-                Sign out
+                {t.signOut}
               </button>
               <button type="button" className="ghost" onClick={() => void signOut(true)}>
-                {pendingSignOutAll ? "Confirm sign out all devices" : "Sign out all devices"}
+                {pendingSignOutAll ? t.confirmSignOutAll : t.signOutAll}
               </button>
             </div>
           </section>
@@ -802,14 +907,14 @@ export function AenimaApp({
       {quoteOpen && activeQuote ? (
         <div className="modal-backdrop quote-backdrop">
           <section className="modal quote-card" role="dialog" aria-modal="true" aria-labelledby="quote-title">
-            <p className="eyebrow">Before you begin</p>
-            <h2 id="quote-title">A thought for this sit</h2>
+            <p className="eyebrow">{t.beforeYouBegin}</p>
+            <h2 id="quote-title">{t.quoteTitle}</h2>
             <blockquote>
               <p>{activeQuote.text}</p>
               {activeQuote.author ? <footer>{activeQuote.author}</footer> : null}
             </blockquote>
             <button type="button" className="primary" onClick={confirmReady}>
-              I’m ready!
+              {t.ready}
             </button>
             <button
               type="button"
@@ -819,7 +924,7 @@ export function AenimaApp({
                 setActiveQuote(null);
               }}
             >
-              Cancel
+              {t.cancel}
             </button>
           </section>
         </div>

@@ -11,12 +11,16 @@ import {
   validUsername,
   verifyPassword,
 } from "./password";
+import { DEFAULT_WEIGHT_UNIT, isWeightUnit, type WeightUnit } from "./units";
 
 export type AppUser = {
   id: string;
   username: string;
   displayName: string;
   isOwner: boolean;
+  language: "en" | "fr" | null;
+  lastTimedSeconds: number | null;
+  weightUnit: WeightUnit;
 };
 
 type UserRow = {
@@ -25,16 +29,28 @@ type UserRow = {
   display_name: string;
   password_hash: string;
   is_owner: boolean;
+  language: string | null;
+  last_timed_seconds: number | string | null;
+  weight_unit: string | null;
 };
+
+const USER_COLUMNS =
+  "id, username, display_name, password_hash, is_owner, language, last_timed_seconds, weight_unit";
 
 const ready = globalThis as unknown as { aenimaReady?: Promise<void> };
 
-function viewUser(row: Pick<UserRow, "id" | "username" | "display_name" | "is_owner">): AppUser {
+function viewUser(
+  row: Pick<UserRow, "id" | "username" | "display_name" | "is_owner" | "language" | "last_timed_seconds" | "weight_unit">,
+): AppUser {
+  const seconds = row.last_timed_seconds == null ? null : Number(row.last_timed_seconds);
   return {
     id: row.id,
     username: row.username,
     displayName: row.display_name,
     isOwner: Boolean(row.is_owner),
+    language: row.language === "en" || row.language === "fr" ? row.language : null,
+    lastTimedSeconds: seconds != null && Number.isInteger(seconds) ? seconds : null,
+    weightUnit: isWeightUnit(row.weight_unit) ? row.weight_unit : DEFAULT_WEIGHT_UNIT,
   };
 }
 
@@ -74,7 +90,7 @@ async function renameLegacyOwner(): Promise<void> {
 
 async function getOwner(): Promise<UserRow | null> {
   const rows = await sql<UserRow>(
-    `select id, username, display_name, password_hash, is_owner
+    `select ${USER_COLUMNS}
      from users
      where is_owner = true
      limit 1`,
@@ -111,7 +127,7 @@ export async function regenerateInviteCode(): Promise<string> {
 export async function findUserByUsername(username: string): Promise<UserRow | null> {
   await ensureAppReady();
   const rows = await sql<UserRow>(
-    `select id, username, display_name, password_hash, is_owner
+    `select ${USER_COLUMNS}
      from users
      where lower(username) = $1
      limit 1`,
@@ -165,7 +181,7 @@ export async function createInvitedUser(input: {
     return { error: "That username is taken.", status: 409 };
   }
   return {
-    user: { id, username, displayName, isOwner: false },
+    user: { id, username, displayName, isOwner: false, language: null, lastTimedSeconds: null, weightUnit: DEFAULT_WEIGHT_UNIT },
     status: 201,
   };
 }
@@ -177,7 +193,7 @@ export async function changePassword(
 ): Promise<string | null> {
   if (!validNewPassword(newPassword)) return "Password must be 8 to 128 characters.";
   const rows = await sql<UserRow>(
-    `select id, username, display_name, password_hash, is_owner from users where id = $1`,
+    `select ${USER_COLUMNS} from users where id = $1`,
     [userId],
   );
   const user = rows[0];
@@ -190,8 +206,20 @@ export async function changePassword(
 
 export async function getUserById(id: string): Promise<AppUser | null> {
   const rows = await sql<UserRow>(
-    `select id, username, display_name, password_hash, is_owner from users where id = $1`,
+    `select ${USER_COLUMNS} from users where id = $1`,
     [id],
   );
   return rows[0] ? viewUser(rows[0]) : null;
+}
+
+export async function setUserLanguage(userId: string, language: "en" | "fr"): Promise<void> {
+  await sql(`update users set language = $1 where id = $2`, [language, userId]);
+}
+
+export async function setUserTimedSeconds(userId: string, seconds: number): Promise<void> {
+  await sql(`update users set last_timed_seconds = $1 where id = $2`, [seconds, userId]);
+}
+
+export async function setUserWeightUnit(userId: string, unit: WeightUnit): Promise<void> {
+  await sql(`update users set weight_unit = $1 where id = $2`, [unit, userId]);
 }
