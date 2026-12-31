@@ -12,6 +12,7 @@ export type ExerciseView = {
 
 export type WorkoutView = {
   id: string;
+  name: string | null;
   startedAt: string;
   endedAt: string | null;
   durationSeconds: number | null;
@@ -25,6 +26,7 @@ export type WeeklyTraining = {
 
 type WorkoutRow = {
   id: string;
+  name: string | null;
   started_at: string | Date;
   ended_at: string | Date | null;
   duration_seconds: number | string | null;
@@ -58,6 +60,7 @@ function viewExercise(row: ExerciseRow): ExerciseView {
 function viewWorkout(row: WorkoutRow, exercises: ExerciseView[]): WorkoutView {
   return {
     id: row.id,
+    name: row.name,
     startedAt: toIso(row.started_at),
     endedAt: row.ended_at ? toIso(row.ended_at) : null,
     durationSeconds: row.duration_seconds == null ? null : Number(row.duration_seconds),
@@ -105,7 +108,7 @@ async function exercisesFor(userId: string, workoutIds: string[]): Promise<Map<s
 
 export async function getActiveWorkout(userId: string): Promise<WorkoutView | null> {
   const rows = await sql<WorkoutRow>(
-    `select id, started_at, ended_at, duration_seconds
+    `select id, name, started_at, ended_at, duration_seconds
      from workouts
      where user_id = $1
        and ended_at is null
@@ -120,7 +123,7 @@ export async function getActiveWorkout(userId: string): Promise<WorkoutView | nu
 
 export async function listWorkouts(userId: string): Promise<WorkoutView[]> {
   const rows = await sql<WorkoutRow>(
-    `select id, started_at, ended_at, duration_seconds
+    `select id, name, started_at, ended_at, duration_seconds
      from workouts
      where user_id = $1
        and ended_at is not null
@@ -173,7 +176,7 @@ export async function startWorkout(userId: string): Promise<WorkoutView> {
     const rows = await sql<WorkoutRow>(
       `insert into workouts (id, user_id, started_at)
        values ($1, $2, now())
-       returning id, started_at, ended_at, duration_seconds`,
+       returning id, name, started_at, ended_at, duration_seconds`,
       [id, userId],
     );
     return viewWorkout(rows[0], []);
@@ -192,7 +195,7 @@ export async function stopWorkout(userId: string): Promise<WorkoutView | null> {
            duration_seconds = greatest(1, floor(extract(epoch from (now() - started_at)))::int)
        where user_id = $1
          and ended_at is null
-       returning id, started_at, ended_at, duration_seconds`,
+       returning id, name, started_at, ended_at, duration_seconds`,
       [userId],
     );
     const row = rows[0];
@@ -212,7 +215,7 @@ export async function stopWorkout(userId: string): Promise<WorkoutView | null> {
 async function ownedWorkout(userId: string, workoutId: string): Promise<WorkoutRow | null> {
   if (!isUuid(workoutId)) return null;
   const rows = await sql<WorkoutRow>(
-    `select id, started_at, ended_at, duration_seconds
+    `select id, name, started_at, ended_at, duration_seconds
      from workouts
      where id = $1
        and user_id = $2
