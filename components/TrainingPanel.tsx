@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
+import { IntervalPanel } from "@/components/IntervalPanel";
 import { formatTotal, formatWhen, messages, type Lang } from "@/lib/i18n";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
@@ -15,6 +16,7 @@ type Exercise = {
 
 type Workout = {
   id: string;
+  name: string | null;
   startedAt: string;
   endedAt: string | null;
   durationSeconds: number | null;
@@ -307,6 +309,8 @@ export function TrainingPanel({
         </div>
       </section>
 
+      <IntervalPanel lang={lang} onStatus={onStatus} onSessionSaved={() => void refresh().catch(() => setLoadError(true))} />
+
       {editorWorkout ? (
         <section className="panel">
           <h2>{t.exercises}</h2>
@@ -401,8 +405,11 @@ export function TrainingPanel({
                     resetForm();
                   }}
                 >
-                  <strong>{formatTotal(workout.durationSeconds ?? 0, lang)}</strong>
-                  <span>{formatWhen(workout.endedAt ?? workout.startedAt, lang)}</span>
+                  <strong>{workout.name || formatTotal(workout.durationSeconds ?? 0, lang)}</strong>
+                  <span>
+                    {workout.name ? `${formatTotal(workout.durationSeconds ?? 0, lang)} · ` : ""}
+                    {formatWhen(workout.endedAt ?? workout.startedAt, lang)}
+                  </span>
                   {workout.exercises.length > 0 ? <em>{summary(workout)}</em> : null}
                 </button>
                 {expandedId === workout.id && editorWorkout?.id !== workout.id ? (

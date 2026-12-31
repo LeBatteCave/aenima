@@ -13,6 +13,8 @@ type ChimeWindow = Window & {
 };
 
 let chimeUrl: string | null = null;
+let bingUrl: string | null = null;
+let finishUrl: string | null = null;
 let silentUrl: string | null = null;
 let audioEl: HTMLAudioElement | null = null;
 let audioCtx: AudioContext | null = null;
@@ -73,8 +75,47 @@ function synthesizeBell(): Float32Array {
   return samples;
 }
 
+function synthesizeBing(): Float32Array {
+  const seconds = 0.7;
+  const length = Math.floor(SAMPLE_RATE * seconds);
+  const samples = new Float32Array(length);
+  for (let i = 0; i < length; i += 1) {
+    const t = i / SAMPLE_RATE;
+    const attack = Math.min(1, t / 0.008);
+    const value =
+      0.7 * Math.sin(2 * Math.PI * 880 * t) * Math.exp(-4.2 * t) +
+      0.28 * Math.sin(2 * Math.PI * 1760 * t) * Math.exp(-6.4 * t);
+    samples[i] = value * attack * 0.9;
+  }
+  return samples;
+}
+
+function synthesizeFinish(): Float32Array {
+  const seconds = 1.8;
+  const length = Math.floor(SAMPLE_RATE * seconds);
+  const samples = new Float32Array(length);
+  const starts = [0, 0.28, 0.56];
+  for (let i = 0; i < length; i += 1) {
+    const t = i / SAMPLE_RATE;
+    let value = 0;
+    for (const start of starts) {
+      const local = t - start;
+      if (local < 0) continue;
+      const attack = Math.min(1, local / 0.008);
+      value +=
+        attack *
+        (0.62 * Math.sin(2 * Math.PI * 660 * local) * Math.exp(-3.6 * local) +
+          0.24 * Math.sin(2 * Math.PI * 1320 * local) * Math.exp(-5.2 * local));
+    }
+    samples[i] = value * 0.85;
+  }
+  return samples;
+}
+
 function ensureUrls() {
   if (!chimeUrl) chimeUrl = URL.createObjectURL(encodeWav(synthesizeBell(), SAMPLE_RATE));
+  if (!bingUrl) bingUrl = URL.createObjectURL(encodeWav(synthesizeBing(), SAMPLE_RATE));
+  if (!finishUrl) finishUrl = URL.createObjectURL(encodeWav(synthesizeFinish(), SAMPLE_RATE));
   if (!silentUrl) silentUrl = URL.createObjectURL(encodeWav(new Float32Array(Math.floor(SAMPLE_RATE * 0.08)), SAMPLE_RATE));
 }
 
@@ -143,6 +184,52 @@ async function playWithWebAudio(): Promise<void> {
   source.connect(gain);
   gain.connect(ctx.destination);
   source.start();
+}
+
+async function playUrl(url: string | null): Promise<ChimeResult> {
+  if (typeof window === "undefined") return { played: false, method: "none", error: "no window" };
+  const audio = getChimeAudioElement();
+  try {
+    if (!unlocked) await unlockChimeAudio();
+    audio.pause();
+    audio.src = url ?? audio.src;
+    audio.currentTime = 0;
+    await audio.play();
+    const result = { played: true, method: "audio" as const };
+    record(result);
+    return result;
+  } catch (error) {
+    try {
+      const ctx = getAudioContext();
+      if (!ctx || !url) throw error;
+      if (ctx.state === "suspended") await ctx.resume();
+      const response = await fetch(url);
+      const raw = await response.arrayBuffer();
+      const buffer = await ctx.decodeAudioData(raw.slice(0));
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start();
+      const result = { played: true, method: "webaudio" as const };
+      record(result);
+      return result;
+    } catch (fallbackError) {
+      const message = fallbackError instanceof Error ? fallbackError.message : "playback failed";
+      const result = { played: false, method: "none" as const, error: message };
+      record(result);
+      return result;
+    }
+  }
+}
+
+export async function playIntervalBell(): Promise<ChimeResult> {
+  ensureUrls();
+  return playUrl(bingUrl);
+}
+
+export async function playIntervalFinish(): Promise<ChimeResult> {
+  ensureUrls();
+  return playUrl(finishUrl);
 }
 
 export async function playMeditationChime(): Promise<ChimeResult> {

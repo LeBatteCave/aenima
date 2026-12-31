@@ -636,6 +636,67 @@ button:disabled { opacity: 0.5; cursor: default; }
   font-variant-numeric: tabular-nums;
 }
 
+.interval-panel {
+  display: grid;
+  gap: 12px;
+}
+
+.interval-panel h2 { margin-bottom: 0; }
+
+.interval-blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.interval-wheels {
+  display: grid;
+  gap: 12px;
+}
+
+.interval-wheels .wheels {
+  gap: 10px;
+}
+
+.interval-wheels p {
+  margin: 0 0 6px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.interval-run {
+  text-align: center;
+}
+
+.interval-phase {
+  margin: 8px 0 0;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.interval-run.effort .interval-phase,
+.interval-run.effort .interval-remain { color: var(--yellow); }
+
+.interval-run.pause .interval-phase,
+.interval-run.pause .interval-remain { color: var(--blue); }
+
+.interval-remain {
+  margin: 4px 0;
+  font-size: 3.4rem;
+  font-weight: 650;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+.interval-rep {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
 .weight-chart {
   width: 100%;
   height: auto;

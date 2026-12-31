@@ -81,6 +81,31 @@ export type Messages = {
   workoutSaved: string;
   loadTrainingError: string;
   saveWorkoutFailed: string;
+  intervalTimer: string;
+  intervalWorkoutName: string;
+  newIntervalWorkout: string;
+  saveIntervalWorkout: string;
+  editIntervalWorkout: string;
+  deleteIntervalWorkout: string;
+  noIntervalWorkouts: string;
+  quickStart: string;
+  addBlock: string;
+  removeBlock: string;
+  block: string;
+  effort: string;
+  pausePhase: string;
+  repetitions: string;
+  seconds: string;
+  secondsWheel: string;
+  effortMinutesWheel: string;
+  effortSecondsWheel: string;
+  pauseMinutesWheel: string;
+  pauseSecondsWheel: string;
+  repetitionsWheel: string;
+  intervalSaved: string;
+  intervalSaveFailed: string;
+  intervalSessionSaved: string;
+  optionalExercise: string;
   todayWeight: string;
   weightDate: string;
   saveWeight: string;
@@ -202,6 +227,31 @@ const en: Messages = {
   workoutSaved: "Workout saved.",
   loadTrainingError: "Could not load your workouts.",
   saveWorkoutFailed: "Could not save the workout.",
+  intervalTimer: "Interval timer",
+  intervalWorkoutName: "Workout name",
+  newIntervalWorkout: "New workout",
+  saveIntervalWorkout: "Save workout",
+  editIntervalWorkout: "Edit workout",
+  deleteIntervalWorkout: "Delete interval workout",
+  noIntervalWorkouts: "No saved interval workouts yet.",
+  quickStart: "Quick start",
+  addBlock: "Add block",
+  removeBlock: "Remove block",
+  block: "Block",
+  effort: "Effort",
+  pausePhase: "Pause",
+  repetitions: "Repetitions",
+  seconds: "s",
+  secondsWheel: "Seconds",
+  effortMinutesWheel: "Effort minutes",
+  effortSecondsWheel: "Effort seconds",
+  pauseMinutesWheel: "Pause minutes",
+  pauseSecondsWheel: "Pause seconds",
+  repetitionsWheel: "Repetitions",
+  intervalSaved: "Interval workout saved.",
+  intervalSaveFailed: "Could not save the interval workout.",
+  intervalSessionSaved: "Interval session saved.",
+  optionalExercise: "Exercise name (optional)",
   todayWeight: "Today’s weight",
   weightDate: "Date",
   saveWeight: "Save weight",
@@ -323,6 +373,31 @@ const fr: Messages = {
   workoutSaved: "Entraînement enregistré.",
   loadTrainingError: "Impossible de charger vos entraînements.",
   saveWorkoutFailed: "Impossible d'enregistrer l'entraînement.",
+  intervalTimer: "Minuteur à intervalles",
+  intervalWorkoutName: "Nom de la séance",
+  newIntervalWorkout: "Nouvelle séance",
+  saveIntervalWorkout: "Enregistrer la séance",
+  editIntervalWorkout: "Modifier la séance",
+  deleteIntervalWorkout: "Supprimer la séance d’intervalles",
+  noIntervalWorkouts: "Aucune séance d’intervalles enregistrée.",
+  quickStart: "Démarrage rapide",
+  addBlock: "Ajouter un bloc",
+  removeBlock: "Retirer le bloc",
+  block: "Bloc",
+  effort: "Effort",
+  pausePhase: "Pause",
+  repetitions: "Répétitions",
+  seconds: "s",
+  secondsWheel: "Secondes",
+  effortMinutesWheel: "Minutes d’effort",
+  effortSecondsWheel: "Secondes d’effort",
+  pauseMinutesWheel: "Minutes de pause",
+  pauseSecondsWheel: "Secondes de pause",
+  repetitionsWheel: "Répétitions",
+  intervalSaved: "Séance d’intervalles enregistrée.",
+  intervalSaveFailed: "Impossible d’enregistrer la séance d’intervalles.",
+  intervalSessionSaved: "Séance d’intervalles ajoutée à l’historique.",
+  optionalExercise: "Nom de l’exercice (optionnel)",
   todayWeight: "Poids d'aujourd'hui",
   weightDate: "Date",
   saveWeight: "Enregistrer le poids",
