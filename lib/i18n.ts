@@ -170,6 +170,8 @@ export type Messages = {
   noMessages: string;
   contactSendFailed: string;
   contactLoadFailed: string;
+  whyAenima: string;
+  whyAenimaParagraphs: string[];
   habitNames: {
     weight: string;
     cold_bath: string;
@@ -356,6 +358,14 @@ const en: Messages = {
   noMessages: "No messages yet.",
   contactSendFailed: "Could not send.",
   contactLoadFailed: "Could not load messages.",
+  whyAenima: "Why Ænima?",
+  whyAenimaParagraphs: [
+    "Ænima blends two words into one.",
+    "Anima: Latin for soul or life force. The psychologist Carl Jung used it to describe the hidden side of our inner self.",
+    "Enema: a cleanse, flushing out what no longer serves you.",
+    "Together, Ænima means a cleansing of the soul: letting go of what holds you back to make room for change and growth.",
+    "The name was first coined by the band Tool for their 1996 album of the same name. The Æ joins the two words in a single letter, just as this app joins body and mind on the same path.",
+  ],
   habitNames: {
     weight: "Weight",
     cold_bath: "Cold bath",
@@ -542,6 +552,14 @@ const fr: Messages = {
   noMessages: "Aucun message pour l’instant.",
   contactSendFailed: "Impossible d’envoyer.",
   contactLoadFailed: "Impossible de charger les messages.",
+  whyAenima: "Pourquoi Ænima ?",
+  whyAenimaParagraphs: [
+    "Ænima unit deux mots en un seul.",
+    "Anima : mot latin qui signifie âme ou souffle de vie. Le psychologue Carl Jung l’utilisait pour décrire la part cachée de notre être intérieur.",
+    "Enema : un nettoyage, pour évacuer ce qui ne nous sert plus.",
+    "Ensemble, Ænima signifie un nettoyage de l’âme : se libérer de ce qui nous retient pour faire place au changement et à la croissance.",
+    "Le nom a d’abord été inventé par le groupe Tool pour leur album du même nom, sorti en 1996. Le Æ réunit les deux mots en une seule lettre, tout comme cette app réunit le corps et l’esprit sur un même chemin.",
+  ],
   habitNames: {
     weight: "Poids",
     cold_bath: "Bain froid",
