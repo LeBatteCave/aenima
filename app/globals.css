@@ -3,7 +3,7 @@
   --bg: #000000;
   --surface: #0a0a0a;
   --card: #0e0e12;
-  --line: #1c1c22;
+  --line: #8d8d96;
   --text: #f5f5f7;
   --muted: #8d8d96;
   --yellow: #f5c518;
@@ -201,12 +201,12 @@ input:focus {
   }
 }
 
-button { border: 0; cursor: pointer; }
+button { border: 1px solid var(--line); cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
 
 .menu-logo {
-  border: 0;
-  border-radius: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 
 .unlock form button, .primary {
@@ -373,6 +373,8 @@ button:disabled { opacity: 0.5; cursor: default; }
   margin-bottom: 18px;
 }
 
+.tabs.three { grid-template-columns: 1fr 1fr 1fr; }
+
 .range-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -396,7 +398,25 @@ button:disabled { opacity: 0.5; cursor: default; }
   text-align: center;
 }
 
-.habit-weekdays span:first-child { display: none; }
+.habit-bars { display: grid; gap: 8px; }
+.habit-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) 2fr; gap: 8px; align-items: center; }
+.habit-bar-row span { color: var(--muted); font-size: 0.82rem; }
+.habit-bar-track { height: 12px; border-radius: 999px; background: #16161c; overflow: hidden; }
+.habit-bar-fill { height: 100%; background: var(--blue); border-radius: 999px; }
+
+.day-squares {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.day-square {
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: #16161c;
+  border: 1px solid var(--line);
+}
+.day-square.done { background: var(--yellow); }
+.day-square.pad { background: transparent; }
 
 .habit-row { margin-bottom: 14px; }
 
@@ -428,18 +448,16 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 .habit-day.checked {
-  background: rgba(245, 197, 24, 0.16);
+  background: var(--yellow);
   border-color: var(--yellow);
-  color: var(--yellow);
-  font-weight: 700;
 }
 
 .habit-day:disabled { opacity: 0.35; }
 
 .weight-day {
   display: grid;
-  gap: 2px;
-  justify-items: center;
+  place-items: center;
+  padding: 2px;
 }
 
 .weight-day input {

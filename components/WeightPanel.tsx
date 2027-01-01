@@ -2,7 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
-import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
+import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
+import { WeightLine } from "@/components/HistoryVisuals";
 import { inHistoryRange, localDateKey, type HistoryRange } from "@/lib/habit-model";
 import { formatDay, messages, type Lang } from "@/lib/i18n";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
@@ -76,7 +77,7 @@ export function WeightPanel({
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [view, setView] = useState<SectionView>("main");
   const [historyRange, setHistoryRange] = useState<HistoryRange>("week");
   const [editing, setEditing] = useState(false);
   const unitRef = useRef(unit);
@@ -167,16 +168,23 @@ export function WeightPanel({
 
   return (
     <>
-      <SectionTabs lang={lang} history={historyOpen} onChange={setHistoryOpen} mainLabel={t.weight} />
-      {historyOpen ? (
+      <SectionTabs lang={lang} view={view} onChange={setView} mainLabel={t.weight} list />
+      {view === "history" ? (
         <>
           <RangeTabs lang={lang} range={historyRange} onChange={setHistoryRange} />
           <section className="panel">
             <h2>{t.history}</h2>
+            <WeightLine entries={visibleEntries} unit={unit} lang={lang} />
+          </section>
+        </>
+      ) : view === "list" ? (
+        <>
+          <section className="panel">
+            <h2>{t.list}</h2>
             {loadError ? <p className="error">{t.loadWeightError}</p> : null}
-            {visibleEntries.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
+            {loadError ? null : entries.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
             <ul className="history">
-              {visibleEntries.map((entry) => (
+              {entries.map((entry) => (
                 <li key={entry.id}>
                   <div>
                     <strong>{formatWeight(entry.weightKg, unit, lang)}</strong>

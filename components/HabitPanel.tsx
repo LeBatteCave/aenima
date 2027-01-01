@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
+import { DaySquares, HabitBars, WeightLine, monthDates, yearDates } from "@/components/HistoryVisuals";
 import {
   HABIT_KEYS,
-  datesInRange,
   localDateKey,
+  parseLocalDate,
   rangeBounds,
   weekDates,
   type HabitCheck,
@@ -13,8 +14,8 @@ import {
   type HabitRow,
   type HistoryRange,
 } from "@/lib/habit-model";
-import { localeFor, messages, type Lang } from "@/lib/i18n";
-import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
+import { messages, type Lang } from "@/lib/i18n";
+import { kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
 type WeightEntry = { id: string; date: string; weightKg: number };
 
@@ -26,13 +27,13 @@ function habitLabel(key: HabitKey, lang: Lang): string {
   return messages(lang).habitNames[key];
 }
 
-function weekdayLabel(date: string, lang: Lang): string {
-  return parseWeekday(date).toLocaleDateString(localeFor(lang), { weekday: "short" });
+function weekLetters(lang: Lang): string[] {
+  return lang === "fr" ? ["L", "M", "M", "J", "V", "S", "D"] : ["M", "T", "W", "T", "F", "S", "S"];
 }
 
-function parseWeekday(date: string): Date {
-  const [year, month, day] = date.split("-").map(Number);
-  return new Date(year, month - 1, day);
+function mondayPad(date: string): number {
+  const weekday = parseLocalDate(date).getDay();
+  return weekday === 0 ? 6 : weekday - 1;
 }
 
 export function HabitPanel({
@@ -161,58 +162,54 @@ export function HabitPanel({
     return entry ? String(roundWeight(kgToUnit(entry.weightKg, unit), 1)) : "";
   }
 
-  const historyDates = datesInRange(bounds.from, bounds.to);
-  const historyHabits = HABIT_KEYS;
+  const letters = weekLetters(lang);
+  const otherHabits = HABIT_KEYS.filter((key) => key !== "weight");
 
   return (
     <>
-      <SectionTabs lang={lang} history={history} onChange={setHistory} mainLabel={t.habits} />
+      <SectionTabs
+        lang={lang}
+        view={history ? "history" : "main"}
+        onChange={(view) => setHistory(view === "history")}
+        mainLabel={t.habits}
+      />
       {history ? <RangeTabs lang={lang} range={range} onChange={setRange} /> : null}
       {loadError ? <p className="error">{t.habitLoadFailed}</p> : null}
       {!ready ? null : history ? (
         <section className="panel habit-history">
           <h2>{t.history}</h2>
-          {historyHabits.map((habitKey) => (
-            <div key={habitKey} className="habit-history-row">
-              <strong>{habitLabel(habitKey, lang)}</strong>
-              {range === "year" ? (
-                <p className="habit-year-days">
-                  {historyDates
-                    .filter((date) =>
-                      habitKey === "weight" ? weightByDate.has(date) : checked.has(`${habitKey}:${date}`),
-                    )
-                    .map((date) =>
-                      habitKey === "weight"
-                        ? `${date.slice(5)} ${formatWeight(weightByDate.get(date)?.weightKg ?? 0, unit, lang)}`
-                        : date.slice(5),
-                    )
-                    .join(" · ") || t.noHabitChecks}
-                </p>
-              ) : (
-                <div className="habit-days history-days">
-                  {historyDates.map((date) => {
-                    const on = habitKey === "weight" ? weightByDate.has(date) : checked.has(`${habitKey}:${date}`);
-                    return (
-                      <span key={date} className={on ? "habit-day checked" : "habit-day"} title={date}>
-                        {habitKey === "weight" && on
-                          ? String(roundWeight(kgToUnit(weightByDate.get(date)?.weightKg ?? 0, unit), 1))
-                          : date.slice(8)}
-                      </span>
-                    );
-                  })}
+          <div className="habit-history-row">
+            <strong>{habitLabel("weight", lang)}</strong>
+            <WeightLine entries={weights} unit={unit} lang={lang} />
+          </div>
+          {range === "week" ? (
+            <HabitBars
+              rows={otherHabits.map((habitKey) => ({
+                label: habitLabel(habitKey, lang),
+                count: week.filter((date) => checked.has(`${habitKey}:${date}`)).length,
+                total: 7,
+              }))}
+            />
+          ) : (
+            otherHabits.map((habitKey) => {
+              const dates = range === "month" ? monthDates(today) : yearDates(today);
+              const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
+              return (
+                <div key={habitKey} className="habit-history-row">
+                  <strong>{habitLabel(habitKey, lang)}</strong>
+                  <DaySquares dates={dates} done={done} lang={lang} leading={mondayPad(dates[0] ?? today)} />
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            })
+          )}
         </section>
       ) : (
         <section className="panel habit-board" data-ready="true">
           <p className="eyebrow">{t.habits}</p>
           <h2>{t.habitTracker}</h2>
           <div className="habit-weekdays" aria-hidden="true">
-            <span />
-            {week.map((date) => (
-              <span key={date}>{weekdayLabel(date, lang)}</span>
+            {letters.map((letter, index) => (
+              <span key={`${letter}-${index}`}>{letter}</span>
             ))}
           </div>
           {rows.length === 0 ? <p className="empty">{t.noHabitRows}</p> : null}
@@ -243,16 +240,15 @@ export function HabitPanel({
                 </button>
               </div>
               <div className="habit-days">
-                {week.map((date) => {
+                {week.map((date, index) => {
                   const future = date > today;
                   if (row.habitKey === "weight") {
                     return (
                       <label key={date} className="habit-day weight-day">
-                        <span>{date.slice(8)}</span>
                         <input
                           type="text"
                           inputMode="decimal"
-                          aria-label={`${habitLabel("weight", lang)} ${date}`}
+                          aria-label={`${habitLabel("weight", lang)} ${letters[index]}`}
                           value={weightText(date)}
                           disabled={future}
                           onChange={(event) => setDrafts((current) => ({ ...current, [date]: event.target.value }))}
@@ -276,12 +272,10 @@ export function HabitPanel({
                       type="button"
                       className={on ? "habit-day checked" : "habit-day"}
                       aria-pressed={on}
-                      aria-label={`${habitLabel(row.habitKey, lang)} ${date}`}
+                      aria-label={`${habitLabel(row.habitKey, lang)} ${letters[index]}`}
                       disabled={future}
                       onClick={() => void toggleCheck(row.habitKey, date, !on)}
-                    >
-                      {on ? "✓" : date.slice(8)}
-                    </button>
+                    />
                   );
                 })}
               </div>

@@ -2,9 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
-import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
+import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
+import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/HistoryVisuals";
 import { IntervalPanel } from "@/components/IntervalPanel";
-import { inHistoryRange, localDateFromIso, localDateKey, type HistoryRange } from "@/lib/habit-model";
+import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, type HistoryRange } from "@/lib/habit-model";
 import { formatTotal, formatWhen, messages, type Lang } from "@/lib/i18n";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
@@ -72,7 +73,7 @@ export function TrainingPanel({
   const [weight, setWeight] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [view, setView] = useState<SectionView>("main");
   const [historyRange, setHistoryRange] = useState<HistoryRange>("week");
   const unitRef = useRef(unit);
   const activeRef = useRef<Workout | null>(null);
@@ -299,16 +300,44 @@ export function TrainingPanel({
 
   return (
     <>
-      <SectionTabs lang={lang} history={historyOpen} onChange={setHistoryOpen} mainLabel={t.training} />
-      {historyOpen ? (
+      <SectionTabs lang={lang} view={view} onChange={setView} mainLabel={t.training} list />
+      {view === "history" ? (
         <>
           <RangeTabs lang={lang} range={historyRange} onChange={setHistoryRange} />
           <section className="panel">
             <h2>{t.history}</h2>
+            {historyRange === "week" ? (
+              <HabitBars
+                rows={[
+                  {
+                    label: t.training,
+                    count: new Set(visibleWorkouts.map((workout) => localDateFromIso(workout.endedAt ?? workout.startedAt))).size,
+                    total: 7,
+                  },
+                ]}
+              />
+            ) : (
+              <DaySquares
+                dates={historyRange === "month" ? monthDates(localDateKey()) : yearDates(localDateKey())}
+                done={new Set(visibleWorkouts.map((workout) => localDateFromIso(workout.endedAt ?? workout.startedAt)))}
+                lang={lang}
+                leading={(() => {
+                  const first = (historyRange === "month" ? monthDates(localDateKey()) : yearDates(localDateKey()))[0];
+                  const weekday = parseLocalDate(first).getDay();
+                  return weekday === 0 ? 6 : weekday - 1;
+                })()}
+              />
+            )}
+          </section>
+        </>
+      ) : view === "list" ? (
+        <>
+          <section className="panel">
+            <h2>{t.list}</h2>
             {loadError ? <p className="error">{t.loadTrainingError}</p> : null}
-            {visibleWorkouts.length === 0 ? <p className="empty">{t.noWorkouts}</p> : null}
+            {workouts.length === 0 ? <p className="empty">{t.noWorkouts}</p> : null}
             <ul className="history">
-              {visibleWorkouts.map((workout) => (
+              {workouts.map((workout) => (
                 <li key={workout.id} className="workout-row">
                   <div className="workout-main">
                     <button
@@ -369,6 +398,71 @@ export function TrainingPanel({
               ))}
             </ul>
           </section>
+          {editorWorkout ? (
+            <section className="panel">
+              <h2>{t.exercises}</h2>
+              {editorWorkout.exercises.length === 0 ? <p className="empty">{t.noExercises}</p> : null}
+              <ul className="history">
+                {editorWorkout.exercises.map((exercise) => (
+                  <li key={exercise.id}>
+                    <button type="button" className="row-main" onClick={() => beginEdit(exercise)}>
+                      <strong>{exercise.name}</strong>
+                      <span>
+                        {exercise.sets} × {exercise.reps} · {formatWeight(exercise.weightKg, unit, lang)}
+                      </span>
+                    </button>
+                    <DeleteButton
+                      confirming={pendingDelete === `exercise:${exercise.id}`}
+                      confirmLabel={t.confirm}
+                      label={t.deleteExercise}
+                      onClick={() => void removeExercise(editorWorkout.id, exercise.id)}
+                    />
+                  </li>
+                ))}
+              </ul>
+              <form className="stack-form" onSubmit={(event) => void saveExercise(event)}>
+                <label className="wide">
+                  {t.exerciseName}
+                  <input
+                    type="text"
+                    list="exercise-names"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    maxLength={80}
+                    required
+                  />
+                  <datalist id="exercise-names">
+                    {exerciseNames.map((item) => (
+                      <option key={item} value={item} />
+                    ))}
+                  </datalist>
+                </label>
+                <div className="triple">
+                  <label>
+                    {t.sets}
+                    <input type="number" inputMode="numeric" min={1} max={100} value={sets} onChange={(event) => setSets(event.target.value)} required />
+                  </label>
+                  <label>
+                    {t.reps}
+                    <input type="number" inputMode="numeric" min={1} max={1000} value={reps} onChange={(event) => setReps(event.target.value)} required />
+                  </label>
+                  <label>
+                    {t.weightUsed} ({unit})
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      value={weight}
+                      onChange={(event) => setWeight(event.target.value)}
+                      required
+                    />
+                  </label>
+                </div>
+                <button type="submit" className="ghost wide" disabled={busy}>
+                  {editingId ? t.saveExercise : t.addExercise}
+                </button>
+              </form>
+            </section>
+          ) : null}
         </>
       ) : (
         <>

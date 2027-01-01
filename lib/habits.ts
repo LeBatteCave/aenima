@@ -37,7 +37,7 @@ export async function ensureHabitRows(userId: string): Promise<HabitRow[]> {
     [userId],
   );
   if (flags[0]?.habit_board_ready) return listHabitRows(userId);
-  await replaceHabitRows(userId, [...HABIT_KEYS]);
+  await sql(`update users set habit_board_ready = true where id = $1`, [userId]);
   return listHabitRows(userId);
 }
 
