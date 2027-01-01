@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ContactPanel } from "@/components/ContactPanel";
 import { HabitPanel } from "@/components/HabitPanel";
 import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
 import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/HistoryVisuals";
@@ -220,6 +221,7 @@ export function AenimaApp({
   });
   const [inviteCode, setInviteCode] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -745,11 +747,12 @@ export function AenimaApp({
                     key={id}
                     type="button"
                     role="menuitem"
-                    className={!accountOpen && tab === id ? "menu-item selected" : "menu-item"}
-                    aria-current={!accountOpen && tab === id ? "page" : undefined}
+                    className={!accountOpen && !contactOpen && tab === id ? "menu-item selected" : "menu-item"}
+                    aria-current={!accountOpen && !contactOpen && tab === id ? "page" : undefined}
                     onClick={() => {
                       setTab(id);
                       setAccountOpen(false);
+                      setContactOpen(false);
                       setMenuOpen(false);
                     }}
                   >
@@ -791,6 +794,18 @@ export function AenimaApp({
                 >
                   {t.settings}
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={contactOpen ? "menu-item selected" : "menu-item"}
+                  onClick={() => {
+                    setContactOpen(true);
+                    setAccountOpen(false);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {t.contactUs}
+                </button>
               </div>
             ) : null}
           </div>
@@ -799,7 +814,9 @@ export function AenimaApp({
         <h1>Ænima</h1>
       </header>
 
-      {tab === "habits" ? (
+      {contactOpen ? (
+        <ContactPanel lang={lang} isOwner={isOwner} onStatus={setStatus} />
+      ) : tab === "habits" ? (
         <HabitPanel lang={lang} unit={unit} onStatus={setStatus} />
       ) : tab === "timer" ? (
         <>
