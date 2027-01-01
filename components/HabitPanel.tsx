@@ -228,7 +228,7 @@ export function HabitPanel({
     .map((row) => row.habitKey)
     .filter((key): key is HabitKey => key !== "")
     .filter((key, index, keys) => keys.indexOf(key) === index);
-  const historyHabits = [...selectedHabits, ...HABIT_KEYS.filter((key) => !selectedHabits.includes(key))];
+  const historyHabits = selectedHabits;
 
   return (
     <>
