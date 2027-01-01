@@ -1,8 +1,11 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HabitPanel } from "@/components/HabitPanel";
+import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
 import { TrainingPanel } from "@/components/TrainingPanel";
 import { WeightPanel } from "@/components/WeightPanel";
+import { inHistoryRange, localDateFromIso, localDateKey, type HistoryRange } from "@/lib/habit-model";
 import { WheelColumn } from "@/components/WheelColumn";
 import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
 import {
@@ -46,7 +49,7 @@ type Community = {
 
 type Mode = "countdown" | "open";
 type Phase = "idle" | "running" | "paused" | "saving";
-type Tab = "timer" | "history" | "training" | "weight";
+type Tab = "habits" | "timer" | "training" | "weight";
 
 type Quote = {
   id: string;
@@ -72,6 +75,93 @@ function formatClock(totalSeconds: number, padMinutes = false) {
 
 type WakeLockSentinel = { release: () => Promise<void> };
 
+function MeditationHistory({
+  lang,
+  range,
+  onRange,
+  sessions,
+  stats,
+  community,
+  loadError,
+  pendingDelete,
+  onDelete,
+}: {
+  lang: Lang;
+  range: HistoryRange;
+  onRange: (range: HistoryRange) => void;
+  sessions: Session[];
+  stats: Stats;
+  community: Community;
+  loadError: boolean;
+  pendingDelete: string | null;
+  onDelete: (id: string) => void;
+}) {
+  const t = messages(lang);
+  const today = localDateKey();
+  const visible = sessions.filter((session) => inHistoryRange(localDateFromIso(session.completedAt), range, today));
+  return (
+    <>
+      <RangeTabs lang={lang} range={range} onChange={onRange} />
+      <section className="totals">
+        <p className="eyebrow">{t.sinceYouStarted}</p>
+        <p className="total">{formatTotal(stats.totalSeconds, lang)}</p>
+        <div className="meta">
+          <span>
+            {stats.sessionCount} {stats.sessionCount === 1 ? t.session : t.sessions}
+          </span>
+          <span>{stats.startedOn ? `${t.started} ${formatDay(stats.startedOn, lang)}` : t.noStartDate}</span>
+          <span>
+            {t.streak} {stats.streak}
+          </span>
+        </div>
+      </section>
+      <section className="panel community">
+        <p className="eyebrow">{t.allUsers}</p>
+        <h2>{t.communityTotal}</h2>
+        <p className="total community-total">{formatTotal(community.totalSeconds, lang)}</p>
+        <div className="meta">
+          <span>
+            {community.sessionCount} {community.sessionCount === 1 ? t.session : t.sessions}
+          </span>
+          <span>
+            {community.meditatorCount} {community.meditatorCount === 1 ? t.meditator : t.meditators}
+          </span>
+        </div>
+      </section>
+      <section className="panel">
+        <h2>{t.history}</h2>
+        {loadError ? <p className="error">{t.loadLogError}</p> : null}
+        {visible.length === 0 ? <p className="empty">{t.noSessions}</p> : null}
+        <ul className="history">
+          {visible.map((session) => (
+            <li key={session.id}>
+              <div>
+                <strong>{formatTotal(session.durationSeconds, lang)}</strong>
+                <span>{formatWhen(session.completedAt, lang)}</span>
+                {session.note ? <em>{session.note}</em> : null}
+              </div>
+              <button
+                type="button"
+                className={pendingDelete === session.id ? "delete confirming" : "delete"}
+                aria-label={pendingDelete === session.id ? t.confirm : t.deleteSession}
+                onClick={() => onDelete(session.id)}
+              >
+                {pendingDelete === session.id ? (
+                  t.confirm
+                ) : (
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <path d="M3.2 3.2l9.6 9.6M12.8 3.2L3.2 12.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                  </svg>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 export function AenimaApp({
   username,
   displayName,
@@ -94,7 +184,9 @@ export function AenimaApp({
   );
   const [lang, setLang] = useState<Lang>(savedLang ?? initialLang);
   const [unit, setUnit] = useState<WeightUnit>(isWeightUnit(savedWeightUnit) ? savedWeightUnit : DEFAULT_WEIGHT_UNIT);
-  const [tab, setTab] = useState<Tab>("timer");
+  const [tab, setTab] = useState<Tab>("habits");
+  const [meditationHistory, setMeditationHistory] = useState(false);
+  const [meditationRange, setMeditationRange] = useState<HistoryRange>("week");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [stats, setStats] = useState<Stats>({
     totalSeconds: 0,
@@ -608,8 +700,8 @@ export function AenimaApp({
               >
                 {(
                   [
+                    ["habits", t.habits],
                     ["timer", t.timer],
-                    ["history", t.history],
                     ["training", t.training],
                     ["weight", t.weight],
                   ] as const
@@ -672,7 +764,29 @@ export function AenimaApp({
         <h1>Ænima</h1>
       </header>
 
-      {tab === "timer" ? (
+      {tab === "habits" ? (
+        <HabitPanel lang={lang} unit={unit} onStatus={setStatus} />
+      ) : tab === "timer" ? (
+        <>
+          <SectionTabs
+            lang={lang}
+            history={meditationHistory}
+            mainLabel={t.meditation}
+            onChange={setMeditationHistory}
+          />
+          {meditationHistory ? (
+            <MeditationHistory
+              lang={lang}
+              range={meditationRange}
+              onRange={setMeditationRange}
+              sessions={sessions}
+              stats={stats}
+              community={community}
+              loadError={loadError}
+              pendingDelete={pendingDelete}
+              onDelete={(id) => void removeSession(id)}
+            />
+          ) : (
         <section className="timer-card">
           <div className={`ring-wrap ${phase === "running" ? "running" : ""}`}>
             <svg viewBox="0 0 240 240" className="ring" aria-hidden="true">
@@ -757,71 +871,12 @@ export function AenimaApp({
             {phase === "saving" ? <p className="status">{t.saving}</p> : null}
           </div>
         </section>
+          )}
+        </>
       ) : tab === "training" ? (
         <TrainingPanel lang={lang} unit={unit} onStatus={setStatus} />
-      ) : tab === "weight" ? (
-        <WeightPanel lang={lang} unit={unit} onStatus={setStatus} />
       ) : (
-        <>
-          <section className="totals">
-            <p className="eyebrow">{t.sinceYouStarted}</p>
-            <p className="total">{formatTotal(stats.totalSeconds, lang)}</p>
-            <div className="meta">
-              <span>
-                {stats.sessionCount} {stats.sessionCount === 1 ? t.session : t.sessions}
-              </span>
-              <span>{stats.startedOn ? `${t.started} ${formatDay(stats.startedOn, lang)}` : t.noStartDate}</span>
-              <span>
-                {t.streak} {stats.streak}
-              </span>
-            </div>
-          </section>
-
-          <section className="panel community">
-            <p className="eyebrow">{t.allUsers}</p>
-            <h2>{t.communityTotal}</h2>
-            <p className="total community-total">{formatTotal(community.totalSeconds, lang)}</p>
-            <div className="meta">
-              <span>
-                {community.sessionCount} {community.sessionCount === 1 ? t.session : t.sessions}
-              </span>
-              <span>
-                {community.meditatorCount} {community.meditatorCount === 1 ? t.meditator : t.meditators}
-              </span>
-            </div>
-          </section>
-
-          <section className="panel">
-            <h2>{t.history}</h2>
-            {loadError ? <p className="error">{t.loadLogError}</p> : null}
-            {sessions.length === 0 ? <p className="empty">{t.noSessions}</p> : null}
-            <ul className="history">
-              {sessions.map((session) => (
-                <li key={session.id}>
-                  <div>
-                    <strong>{formatTotal(session.durationSeconds, lang)}</strong>
-                    <span>{formatWhen(session.completedAt, lang)}</span>
-                    {session.note ? <em>{session.note}</em> : null}
-                  </div>
-                  <button
-                    type="button"
-                    className={pendingDelete === session.id ? "delete confirming" : "delete"}
-                    aria-label={pendingDelete === session.id ? t.confirm : t.deleteSession}
-                    onClick={() => void removeSession(session.id)}
-                  >
-                    {pendingDelete === session.id ? (
-                      t.confirm
-                    ) : (
-                      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                        <path d="M3.2 3.2l9.6 9.6M12.8 3.2L3.2 12.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                      </svg>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
+        <WeightPanel lang={lang} unit={unit} onStatus={setStatus} />
       )}
 
       {accountOpen ? (

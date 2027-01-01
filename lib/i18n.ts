@@ -147,6 +147,33 @@ export type Messages = {
   forbidden: string;
   invalidRequest: string;
   appDescription: string;
+  habits: string;
+  habitTracker: string;
+  week: string;
+  month: string;
+  year: string;
+  addRow: string;
+  removeRow: string;
+  habitChoice: string;
+  noHabitRows: string;
+  noHabitChecks: string;
+  habitSaveFailed: string;
+  habitLoadFailed: string;
+  habitNames: {
+    weight: string;
+    cold_bath: string;
+    meditation: string;
+    training: string;
+    shake: string;
+    yoga: string;
+    red_light: string;
+    laughter: string;
+    reading: string;
+    supplements: string;
+    sun: string;
+    hydration: string;
+    walk: string;
+  };
 };
 
 const en: Messages = {
@@ -293,6 +320,33 @@ const en: Messages = {
   forbidden: "Forbidden",
   invalidRequest: "Invalid request",
   appDescription: "A quiet meditation timer and session log.",
+  habits: "Habits",
+  habitTracker: "Habit tracker",
+  week: "Week",
+  month: "Month",
+  year: "Year",
+  addRow: "Add a row",
+  removeRow: "Remove",
+  habitChoice: "Habit",
+  noHabitRows: "No habit rows yet.",
+  noHabitChecks: "No checks in this period.",
+  habitSaveFailed: "Could not save the habit.",
+  habitLoadFailed: "Could not load the habit tracker.",
+  habitNames: {
+    weight: "Weight",
+    cold_bath: "Cold bath",
+    meditation: "Meditation",
+    training: "Training",
+    shake: "Shake",
+    yoga: "Yoga stretch",
+    red_light: "Red light",
+    laughter: "Laughter",
+    reading: "Reading",
+    supplements: "Supplements",
+    sun: "Sun",
+    hydration: "Hydration",
+    walk: "Walk treadmill/bike",
+  },
 };
 
 const fr: Messages = {
@@ -439,6 +493,33 @@ const fr: Messages = {
   forbidden: "Accès refusé",
   invalidRequest: "Requête invalide",
   appDescription: "Une minuterie de méditation et un journal de séances.",
+  habits: "Habitudes",
+  habitTracker: "Suivi des habitudes",
+  week: "Semaine",
+  month: "Mois",
+  year: "Année",
+  addRow: "Ajouter une ligne",
+  removeRow: "Retirer",
+  habitChoice: "Habitude",
+  noHabitRows: "Aucune ligne d’habitude pour l’instant.",
+  noHabitChecks: "Aucune coche pour cette période.",
+  habitSaveFailed: "Impossible d’enregistrer l’habitude.",
+  habitLoadFailed: "Impossible de charger le suivi des habitudes.",
+  habitNames: {
+    weight: "Poids",
+    cold_bath: "Bain froid",
+    meditation: "Méditation",
+    training: "Entraînement",
+    shake: "Shake",
+    yoga: "Yoga stretch",
+    red_light: "Red light",
+    laughter: "Rire",
+    reading: "Lecture",
+    supplements: "Suppléments",
+    sun: "Soleil",
+    hydration: "Hydratation",
+    walk: "Marche tapis/vélo",
+  },
 };
 
 export const dictionaries: Record<Lang, Messages> = { en, fr };

@@ -2,7 +2,9 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
+import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
 import { IntervalPanel } from "@/components/IntervalPanel";
+import { inHistoryRange, localDateFromIso, localDateKey, type HistoryRange } from "@/lib/habit-model";
 import { formatTotal, formatWhen, messages, type Lang } from "@/lib/i18n";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
@@ -70,6 +72,8 @@ export function TrainingPanel({
   const [weight, setWeight] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRange, setHistoryRange] = useState<HistoryRange>("week");
   const unitRef = useRef(unit);
   const activeRef = useRef<Workout | null>(null);
   activeRef.current = active;
@@ -289,8 +293,85 @@ export function TrainingPanel({
     [lang, unit],
   );
 
+  const visibleWorkouts = workouts.filter((workout) =>
+    inHistoryRange(localDateFromIso(workout.endedAt ?? workout.startedAt), historyRange, localDateKey()),
+  );
+
   return (
     <>
+      <SectionTabs lang={lang} history={historyOpen} onChange={setHistoryOpen} mainLabel={t.training} />
+      {historyOpen ? (
+        <>
+          <RangeTabs lang={lang} range={historyRange} onChange={setHistoryRange} />
+          <section className="panel">
+            <h2>{t.history}</h2>
+            {loadError ? <p className="error">{t.loadTrainingError}</p> : null}
+            {visibleWorkouts.length === 0 ? <p className="empty">{t.noWorkouts}</p> : null}
+            <ul className="history">
+              {visibleWorkouts.map((workout) => (
+                <li key={workout.id} className="workout-row">
+                  <div className="workout-main">
+                    <button
+                      type="button"
+                      className="row-main"
+                      onClick={() => {
+                        setExpandedId((current) => (current === workout.id ? null : workout.id));
+                        if (!active) setJustSaved(null);
+                        resetForm();
+                      }}
+                    >
+                      <strong>{workout.name || formatTotal(workout.durationSeconds ?? 0, lang)}</strong>
+                      <span>
+                        {workout.name ? `${formatTotal(workout.durationSeconds ?? 0, lang)} · ` : ""}
+                        {formatWhen(workout.endedAt ?? workout.startedAt, lang)}
+                      </span>
+                      {workout.exercises.length > 0 ? <em>{summary(workout)}</em> : null}
+                    </button>
+                    {expandedId === workout.id && editorWorkout?.id !== workout.id ? (
+                      <ul className="history nested">
+                        {workout.exercises.map((exercise) => (
+                          <li key={exercise.id}>
+                            {active ? (
+                              <div>
+                                <strong>{exercise.name}</strong>
+                                <span>
+                                  {exercise.sets} × {exercise.reps} · {formatWeight(exercise.weightKg, unit, lang)}
+                                </span>
+                              </div>
+                            ) : (
+                              <>
+                                <button type="button" className="row-main" onClick={() => beginEdit(exercise)}>
+                                  <strong>{exercise.name}</strong>
+                                  <span>
+                                    {exercise.sets} × {exercise.reps} · {formatWeight(exercise.weightKg, unit, lang)}
+                                  </span>
+                                </button>
+                                <DeleteButton
+                                  confirming={pendingDelete === `exercise:${exercise.id}`}
+                                  confirmLabel={t.confirm}
+                                  label={t.deleteExercise}
+                                  onClick={() => void removeExercise(workout.id, exercise.id)}
+                                />
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                  <DeleteButton
+                    confirming={pendingDelete === `workout:${workout.id}`}
+                    confirmLabel={t.confirm}
+                    label={t.deleteWorkout}
+                    onClick={() => void removeWorkout(workout.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      ) : (
+        <>
       <section className="timer-card training-card">
         <div className="clock training-clock">
           <strong>{formatClock(active ? elapsed : justSaved?.durationSeconds ?? 0)}</strong>
@@ -387,73 +468,8 @@ export function TrainingPanel({
           <span>{t.trainingTime}</span>
         </div>
       </section>
-
-      <section className="panel">
-        <h2>{t.history}</h2>
-        {loadError ? <p className="error">{t.loadTrainingError}</p> : null}
-        {workouts.length === 0 ? <p className="empty">{t.noWorkouts}</p> : null}
-        <ul className="history">
-          {workouts.map((workout) => (
-            <li key={workout.id} className="workout-row">
-              <div className="workout-main">
-                <button
-                  type="button"
-                  className="row-main"
-                  onClick={() => {
-                    setExpandedId((current) => (current === workout.id ? null : workout.id));
-                    if (!active) setJustSaved(null);
-                    resetForm();
-                  }}
-                >
-                  <strong>{workout.name || formatTotal(workout.durationSeconds ?? 0, lang)}</strong>
-                  <span>
-                    {workout.name ? `${formatTotal(workout.durationSeconds ?? 0, lang)} · ` : ""}
-                    {formatWhen(workout.endedAt ?? workout.startedAt, lang)}
-                  </span>
-                  {workout.exercises.length > 0 ? <em>{summary(workout)}</em> : null}
-                </button>
-                {expandedId === workout.id && editorWorkout?.id !== workout.id ? (
-                  <ul className="history nested">
-                    {workout.exercises.map((exercise) => (
-                      <li key={exercise.id}>
-                        {active ? (
-                          <div>
-                            <strong>{exercise.name}</strong>
-                            <span>
-                              {exercise.sets} × {exercise.reps} · {formatWeight(exercise.weightKg, unit, lang)}
-                            </span>
-                          </div>
-                        ) : (
-                          <>
-                            <button type="button" className="row-main" onClick={() => beginEdit(exercise)}>
-                              <strong>{exercise.name}</strong>
-                              <span>
-                                {exercise.sets} × {exercise.reps} · {formatWeight(exercise.weightKg, unit, lang)}
-                              </span>
-                            </button>
-                            <DeleteButton
-                              confirming={pendingDelete === `exercise:${exercise.id}`}
-                              confirmLabel={t.confirm}
-                              label={t.deleteExercise}
-                              onClick={() => void removeExercise(workout.id, exercise.id)}
-                            />
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-              <DeleteButton
-                confirming={pendingDelete === `workout:${workout.id}`}
-                confirmLabel={t.confirm}
-                label={t.deleteWorkout}
-                onClick={() => void removeWorkout(workout.id)}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
+        </>
+      )}
     </>
   );
 }
