@@ -179,6 +179,8 @@ export type Messages = {
     sun: string;
     hydration: string;
     walk: string;
+    treadmill: string;
+    bike: string;
   };
 };
 
@@ -357,7 +359,9 @@ const en: Messages = {
     supplements: "Supplements",
     sun: "Sun",
     hydration: "Hydration",
-    walk: "Walk treadmill/bike",
+    walk: "Walk",
+    treadmill: "Treadmill",
+    bike: "Bike",
   },
 };
 
@@ -536,7 +540,9 @@ const fr: Messages = {
     supplements: "Suppléments",
     sun: "Soleil",
     hydration: "Hydratation",
-    walk: "Marche tapis/vélo",
+    walk: "Marche",
+    treadmill: "Tapis roulant",
+    bike: "Vélo",
   },
 };
 

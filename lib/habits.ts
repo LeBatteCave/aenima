@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
-import { HABIT_KEYS, isDateKey, isHabitKey, type HabitCheck, type HabitKey, type HabitRow } from "./habit-model";
+import { HABIT_KEYS, isDateKey, isHabitChoice, isHabitKey, type HabitCheck, type HabitChoice, type HabitKey, type HabitRow } from "./habit-model";
 
 export { HABIT_KEYS, isDateKey, isHabitKey };
 export type { HabitCheck, HabitKey, HabitRow };
@@ -10,10 +10,10 @@ const ROW_MAX = 20;
 type RowRecord = { id: string; habit_key: string; position: number | string };
 type CheckRecord = { habit_key: string; entry_date: string };
 
-export function parseHabitRows(value: unknown): HabitKey[] {
+export function parseHabitRows(value: unknown): HabitChoice[] {
   if (!Array.isArray(value) || value.length > ROW_MAX) throw new Error("invalid_habit");
   return value.map((item) => {
-    if (!isHabitKey(item)) throw new Error("invalid_habit");
+    if (!isHabitChoice(item)) throw new Error("invalid_habit");
     return item;
   });
 }
@@ -27,8 +27,8 @@ export async function listHabitRows(userId: string): Promise<HabitRow[]> {
     [userId],
   );
   return rows
-    .filter((row) => isHabitKey(row.habit_key))
-    .map((row) => ({ id: row.id, habitKey: row.habit_key as HabitKey, position: Number(row.position) }));
+    .filter((row) => isHabitChoice(row.habit_key))
+    .map((row) => ({ id: row.id, habitKey: row.habit_key as HabitChoice, position: Number(row.position) }));
 }
 
 export async function ensureHabitRows(userId: string): Promise<HabitRow[]> {
@@ -41,7 +41,7 @@ export async function ensureHabitRows(userId: string): Promise<HabitRow[]> {
   return listHabitRows(userId);
 }
 
-export async function replaceHabitRows(userId: string, habitKeys: HabitKey[]): Promise<HabitRow[]> {
+export async function replaceHabitRows(userId: string, habitKeys: HabitChoice[]): Promise<HabitRow[]> {
   await withTransaction(async (query) => {
     await query(`delete from habit_rows where user_id = $1`, [userId]);
     for (const [index, habitKey] of habitKeys.entries()) {

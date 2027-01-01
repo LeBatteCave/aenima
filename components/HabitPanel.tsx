@@ -10,6 +10,7 @@ import {
   rangeBounds,
   weekDates,
   type HabitCheck,
+  type HabitChoice,
   type HabitKey,
   type HabitRow,
   type HistoryRange,
@@ -23,8 +24,14 @@ function timeZone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
-function habitLabel(key: HabitKey, lang: Lang): string {
-  return messages(lang).habitNames[key];
+function habitLabel(key: HabitChoice, lang: Lang): string {
+  return key === "" ? "-" : messages(lang).habitNames[key];
+}
+
+function habitChoices(lang: Lang): HabitKey[] {
+  return [...HABIT_KEYS].sort((left, right) =>
+    habitLabel(left, lang).localeCompare(habitLabel(right, lang), lang),
+  );
 }
 
 function weekLetters(lang: Lang): string[] {
@@ -98,7 +105,7 @@ export function HabitPanel({
     return map;
   }, [weights]);
 
-  async function saveRows(next: HabitKey[]) {
+  async function saveRows(next: HabitChoice[]) {
     const response = await fetch("/api/habits", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -163,6 +170,7 @@ export function HabitPanel({
   }
 
   const letters = weekLetters(lang);
+  const choices = habitChoices(lang);
   const otherHabits = HABIT_KEYS.filter((key) => key !== "weight");
 
   return (
@@ -220,12 +228,13 @@ export function HabitPanel({
                   aria-label={t.habitChoice}
                   value={row.habitKey}
                   onChange={(event) => {
-                    const habitKey = event.target.value as HabitKey;
+                    const habitKey = event.target.value as HabitChoice;
                     const next = rows.map((item) => (item.id === row.id ? habitKey : item.habitKey));
                     void saveRows(next);
                   }}
                 >
-                  {HABIT_KEYS.map((key) => (
+                  <option value="">-</option>
+                  {choices.map((key) => (
                     <option key={key} value={key}>
                       {habitLabel(key, lang)}
                     </option>
@@ -239,6 +248,7 @@ export function HabitPanel({
                   {t.removeRow}
                 </button>
               </div>
+              {row.habitKey === "" ? null : (
               <div className="habit-days">
                 {week.map((date, index) => {
                   const future = date > today;
@@ -274,20 +284,22 @@ export function HabitPanel({
                       aria-pressed={on}
                       aria-label={`${habitLabel(row.habitKey, lang)} ${letters[index]}`}
                       disabled={future}
-                      onClick={() => void toggleCheck(row.habitKey, date, !on)}
+                      onClick={() => {
+                        if (row.habitKey === "") return;
+                        void toggleCheck(row.habitKey, date, !on);
+                      }}
                     />
                   );
                 })}
               </div>
+              )}
             </div>
           ))}
           <button
             type="button"
             className="ghost"
             onClick={() => {
-              const used = new Set(rows.map((row) => row.habitKey));
-              const nextHabit = HABIT_KEYS.find((key) => !used.has(key)) ?? HABIT_KEYS[0];
-              void saveRows([...rows.map((row) => row.habitKey), nextHabit]);
+              void saveRows([...rows.map((row) => row.habitKey), ""]);
             }}
           >
             {t.addRow}
