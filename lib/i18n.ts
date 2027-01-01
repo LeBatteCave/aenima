@@ -4,7 +4,6 @@ export const LANG_STORAGE_KEY = "aenima_lang";
 export const LANG_COOKIE = "aenima_lang";
 
 export type Messages = {
-  timer: string;
   history: string;
   training: string;
   account: string;
@@ -192,7 +191,6 @@ export type Messages = {
 };
 
 const en: Messages = {
-  timer: "Timer",
   history: "History",
   training: "Training",
   account: "Account",
@@ -386,7 +384,6 @@ const en: Messages = {
 };
 
 const fr: Messages = {
-  timer: "Minuterie",
   history: "Historique",
   training: "Entraînement",
   account: "Compte",
