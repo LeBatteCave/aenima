@@ -738,7 +738,7 @@ export function AenimaApp({
                 {(
                   [
                     ["habits", t.habits],
-                    ["timer", t.timer],
+                    ["timer", t.meditation],
                     ["training", t.training],
                   ] as const
                 ).map(([id, label]) => (
