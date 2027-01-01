@@ -12,13 +12,16 @@ export const HABIT_KEYS = [
   "sun",
   "hydration",
   "walk",
+  "treadmill",
+  "bike",
 ] as const;
 
 export type HabitKey = (typeof HABIT_KEYS)[number];
+export type HabitChoice = HabitKey | "";
 
 export type HabitRow = {
   id: string;
-  habitKey: HabitKey;
+  habitKey: HabitChoice;
   position: number;
 };
 
@@ -33,6 +36,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isHabitKey(value: unknown): value is HabitKey {
   return typeof value === "string" && (HABIT_KEYS as readonly string[]).includes(value);
+}
+
+export function isHabitChoice(value: unknown): value is HabitChoice {
+  return value === "" || isHabitKey(value);
 }
 
 export function isDateKey(value: unknown): value is string {
