@@ -165,6 +165,16 @@ export type Messages = {
   confirmDeleteAllHistory: string;
   historyDeleted: string;
   historyDeleteFailed: string;
+  contactUs: string;
+  suggestions: string;
+  review: string;
+  messages: string;
+  stars: string;
+  send: string;
+  sentThanks: string;
+  noMessages: string;
+  contactSendFailed: string;
+  contactLoadFailed: string;
   habitNames: {
     weight: string;
     cold_bath: string;
@@ -346,6 +356,16 @@ const en: Messages = {
   confirmDeleteAllHistory: "Confirm delete all history",
   historyDeleted: "History deleted.",
   historyDeleteFailed: "Could not delete history.",
+  contactUs: "Contact us",
+  suggestions: "Suggestions",
+  review: "Review",
+  messages: "Messages",
+  stars: "Stars",
+  send: "Send",
+  sentThanks: "Sent, thank you",
+  noMessages: "No messages yet.",
+  contactSendFailed: "Could not send.",
+  contactLoadFailed: "Could not load messages.",
   habitNames: {
     weight: "Weight",
     cold_bath: "Cold bath",
@@ -527,6 +547,16 @@ const fr: Messages = {
   confirmDeleteAllHistory: "Confirmer la suppression de tout l’historique",
   historyDeleted: "Historique supprimé.",
   historyDeleteFailed: "Impossible de supprimer l’historique.",
+  contactUs: "Nous joindre",
+  suggestions: "Suggestions",
+  review: "Avis",
+  messages: "Messages",
+  stars: "Étoiles",
+  send: "Envoyer",
+  sentThanks: "Envoyé, merci",
+  noMessages: "Aucun message pour l’instant.",
+  contactSendFailed: "Impossible d’envoyer.",
+  contactLoadFailed: "Impossible de charger les messages.",
   habitNames: {
     weight: "Poids",
     cold_bath: "Bain froid",

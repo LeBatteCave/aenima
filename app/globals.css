@@ -177,7 +177,8 @@ label {
 input[type="password"],
 input[type="text"],
 input[type="number"],
-input[type="date"] {
+input[type="date"],
+textarea {
   width: 100%;
   border: 1px solid var(--line);
   background: #050507;
@@ -185,6 +186,16 @@ input[type="date"] {
   border-radius: 14px;
   padding: 13px 14px;
   outline: none;
+}
+
+textarea {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.star-row {
+  display: flex;
+  gap: 8px;
 }
 
 input:focus {
