@@ -61,6 +61,7 @@ export function HabitPanel({
   const [checks, setChecks] = useState<HabitCheck[]>([]);
   const [weights, setWeights] = useState<WeightEntry[]>([]);
   const [allWeights, setAllWeights] = useState<WeightEntry[]>([]);
+  const [listChecks, setListChecks] = useState<HabitCheck[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
@@ -102,17 +103,26 @@ export function HabitPanel({
   useEffect(() => {
     if (view !== "list") return;
     let cancelled = false;
-    void fetch("/api/weights", { cache: "no-store" })
-      .then(async (response) => {
-        if (response.status === 401) {
+    const params = new URLSearchParams({ tz: timeZone(), from: "2000-01-01", to: today });
+    void Promise.all([
+      fetch("/api/weights", { cache: "no-store" }),
+      fetch(`/api/habits?${params}`, { cache: "no-store" }),
+    ])
+      .then(async ([weightResponse, habitResponse]) => {
+        if (weightResponse.status === 401 || habitResponse.status === 401) {
           window.location.reload();
           return null;
         }
-        if (!response.ok) throw new Error("load");
-        return (await response.json()) as { entries: WeightEntry[] };
+        if (!weightResponse.ok || !habitResponse.ok) throw new Error("load");
+        const weightData = (await weightResponse.json()) as { entries: WeightEntry[] };
+        const habitData = (await habitResponse.json()) as { checks: HabitCheck[] };
+        return { entries: weightData.entries, checks: habitData.checks };
       })
       .then((data) => {
-        if (!cancelled && data) setAllWeights(data.entries);
+        if (!cancelled && data) {
+          setAllWeights(data.entries);
+          setListChecks(data.checks);
+        }
       })
       .catch(() => {
         if (!cancelled) setLoadError(true);
@@ -214,7 +224,11 @@ export function HabitPanel({
 
   const letters = weekLetters(lang);
   const choices = habitChoices(lang);
-  const otherHabits = HABIT_KEYS.filter((key) => key !== "weight");
+  const selectedHabits = rows
+    .map((row) => row.habitKey)
+    .filter((key): key is HabitKey => key !== "")
+    .filter((key, index, keys) => keys.indexOf(key) === index);
+  const historyHabits = [...selectedHabits, ...HABIT_KEYS.filter((key) => !selectedHabits.includes(key))];
 
   return (
     <>
@@ -224,51 +238,84 @@ export function HabitPanel({
       {!ready ? null : view === "list" ? (
         <section className="panel">
           <h2>{t.list}</h2>
-          {allWeights.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
-          <ul className="history">
-            {allWeights.map((entry) => (
-              <li key={entry.id}>
-                <div>
-                  <strong>{formatWeight(entry.weightKg, unit, lang)}</strong>
-                  <span>{formatDay(`${entry.date}T12:00:00`, lang)}</span>
-                </div>
-                <DeleteButton
-                  confirming={pendingDelete === entry.id}
-                  confirmLabel={t.confirm}
-                  label={t.deleteWeight}
-                  onClick={() => void removeWeight(entry.id)}
-                />
-              </li>
-            ))}
-          </ul>
+          {historyHabits.map((habitKey) => {
+            const habitChecks = listChecks
+              .filter((check) => check.habitKey === habitKey)
+              .sort((left, right) => right.date.localeCompare(left.date));
+            return (
+              <div key={habitKey} className="habit-history-row">
+                <strong>{habitLabel(habitKey, lang)}</strong>
+                {habitKey === "weight" ? (
+                  <>
+                    {allWeights.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
+                    <ul className="history">
+                      {allWeights.map((entry) => (
+                        <li key={entry.id}>
+                          <div>
+                            <strong>{formatWeight(entry.weightKg, unit, lang)}</strong>
+                            <span>{formatDay(`${entry.date}T12:00:00`, lang)}</span>
+                          </div>
+                          <DeleteButton
+                            confirming={pendingDelete === entry.id}
+                            confirmLabel={t.confirm}
+                            label={t.deleteWeight}
+                            onClick={() => void removeWeight(entry.id)}
+                          />
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <ul className="history">
+                    {habitChecks.map((check) => (
+                      <li key={`${check.habitKey}:${check.date}`}>
+                        <div>
+                          <span>{formatDay(`${check.date}T12:00:00`, lang)}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
         </section>
       ) : history ? (
         <section className="panel habit-history">
           <h2>{t.history}</h2>
-          <div className="habit-history-row">
-            <strong>{habitLabel("weight", lang)}</strong>
-            <WeightLine entries={weights} unit={unit} lang={lang} />
-          </div>
-          {range === "week" ? (
-            <HabitBars
-              rows={otherHabits.map((habitKey) => ({
-                label: habitLabel(habitKey, lang),
-                count: week.filter((date) => checked.has(`${habitKey}:${date}`)).length,
-                total: 7,
-              }))}
-            />
-          ) : (
-            otherHabits.map((habitKey) => {
-              const dates = range === "month" ? monthDates(today) : yearDates(today);
-              const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
+          {historyHabits.map((habitKey) => {
+            if (habitKey === "weight") {
               return (
                 <div key={habitKey} className="habit-history-row">
-                  <strong>{habitLabel(habitKey, lang)}</strong>
-                  <DaySquares dates={dates} done={done} lang={lang} leading={mondayPad(dates[0] ?? today)} />
+                  <strong>{habitLabel("weight", lang)}</strong>
+                  <WeightLine entries={weights} unit={unit} lang={lang} />
                 </div>
               );
-            })
-          )}
+            }
+            if (range === "week") {
+              return (
+                <div key={habitKey} className="habit-history-row">
+                  <HabitBars
+                    rows={[
+                      {
+                        label: habitLabel(habitKey, lang),
+                        count: week.filter((date) => checked.has(`${habitKey}:${date}`)).length,
+                        total: 7,
+                      },
+                    ]}
+                  />
+                </div>
+              );
+            }
+            const dates = range === "month" ? monthDates(today) : yearDates(today);
+            const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
+            return (
+              <div key={habitKey} className="habit-history-row">
+                <strong>{habitLabel(habitKey, lang)}</strong>
+                <DaySquares dates={dates} done={done} lang={lang} leading={mondayPad(dates[0] ?? today)} />
+              </div>
+            );
+          })}
         </section>
       ) : (
         <section className="panel habit-board" data-ready="true">
