@@ -2,6 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
+import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
+import { inHistoryRange, localDateKey, type HistoryRange } from "@/lib/habit-model";
 import { formatDay, messages, type Lang } from "@/lib/i18n";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
@@ -74,6 +76,8 @@ export function WeightPanel({
   const [loadError, setLoadError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyRange, setHistoryRange] = useState<HistoryRange>("week");
   const [editing, setEditing] = useState(false);
   const unitRef = useRef(unit);
 
@@ -159,8 +163,38 @@ export function WeightPanel({
     setEntries(data.entries);
   }
 
+  const visibleEntries = entries.filter((entry) => inHistoryRange(entry.date, historyRange, localDateKey()));
+
   return (
     <>
+      <SectionTabs lang={lang} history={historyOpen} onChange={setHistoryOpen} mainLabel={t.weight} />
+      {historyOpen ? (
+        <>
+          <RangeTabs lang={lang} range={historyRange} onChange={setHistoryRange} />
+          <section className="panel">
+            <h2>{t.history}</h2>
+            {loadError ? <p className="error">{t.loadWeightError}</p> : null}
+            {visibleEntries.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
+            <ul className="history">
+              {visibleEntries.map((entry) => (
+                <li key={entry.id}>
+                  <div>
+                    <strong>{formatWeight(entry.weightKg, unit, lang)}</strong>
+                    <span>{formatDay(`${entry.date}T12:00:00`, lang)}</span>
+                  </div>
+                  <DeleteButton
+                    confirming={pendingDelete === entry.id}
+                    confirmLabel={t.confirm}
+                    label={t.deleteWeight}
+                    onClick={() => void removeEntry(entry.id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      ) : (
+        <>
       <section className="panel">
         <h2>{date === today ? t.todayWeight : t.weight}</h2>
         <form className="stack-form" onSubmit={(event) => void saveWeight(event)}>
@@ -193,27 +227,8 @@ export function WeightPanel({
         {entries.length === 0 ? <p className="empty">{t.noWeights}</p> : <WeightChart entries={entries} unit={unit} lang={lang} label={t.weightTrend} />}
       </section>
 
-      <section className="panel">
-        <h2>{t.history}</h2>
-        {loadError ? <p className="error">{t.loadWeightError}</p> : null}
-        {entries.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
-        <ul className="history">
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <div>
-                <strong>{formatWeight(entry.weightKg, unit, lang)}</strong>
-                <span>{formatDay(`${entry.date}T12:00:00`, lang)}</span>
-              </div>
-              <DeleteButton
-                confirming={pendingDelete === entry.id}
-                confirmLabel={t.confirm}
-                label={t.deleteWeight}
-                onClick={() => void removeEntry(entry.id)}
-              />
-            </li>
-          ))}
-        </ul>
-      </section>
+        </>
+      )}
     </>
   );
 }
