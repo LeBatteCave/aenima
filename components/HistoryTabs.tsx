@@ -3,26 +3,41 @@
 import { messages, type Lang } from "@/lib/i18n";
 import type { HistoryRange } from "@/lib/habit-model";
 
+export type SectionView = "main" | "history" | "list";
+
 export function SectionTabs({
   lang,
-  history,
+  view,
   onChange,
   mainLabel,
+  list,
 }: {
   lang: Lang;
-  history: boolean;
-  onChange: (history: boolean) => void;
+  view: SectionView;
+  onChange: (view: SectionView) => void;
   mainLabel: string;
+  list?: boolean;
 }) {
   const t = messages(lang);
+  const tabs: Array<[SectionView, string]> = [
+    ["main", mainLabel],
+    ["history", t.history],
+  ];
+  if (list) tabs.push(["list", t.list]);
   return (
-    <div className="tabs" role="tablist" aria-label={mainLabel}>
-      <button type="button" role="tab" className={history ? "tab" : "tab selected"} aria-selected={!history} onClick={() => onChange(false)}>
-        {mainLabel}
-      </button>
-      <button type="button" role="tab" className={history ? "tab selected" : "tab"} aria-selected={history} onClick={() => onChange(true)}>
-        {t.history}
-      </button>
+    <div className={list ? "tabs three" : "tabs"} role="tablist" aria-label={mainLabel}>
+      {tabs.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          className={view === id ? "tab selected" : "tab"}
+          aria-selected={view === id}
+          onClick={() => onChange(id)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

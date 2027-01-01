@@ -159,6 +159,12 @@ export type Messages = {
   noHabitChecks: string;
   habitSaveFailed: string;
   habitLoadFailed: string;
+  list: string;
+  settings: string;
+  deleteAllHistory: string;
+  confirmDeleteAllHistory: string;
+  historyDeleted: string;
+  historyDeleteFailed: string;
   habitNames: {
     weight: string;
     cold_bath: string;
@@ -332,6 +338,12 @@ const en: Messages = {
   noHabitChecks: "No checks in this period.",
   habitSaveFailed: "Could not save the habit.",
   habitLoadFailed: "Could not load the habit tracker.",
+  list: "List",
+  settings: "Settings",
+  deleteAllHistory: "Delete all history",
+  confirmDeleteAllHistory: "Confirm delete all history",
+  historyDeleted: "History deleted.",
+  historyDeleteFailed: "Could not delete history.",
   habitNames: {
     weight: "Weight",
     cold_bath: "Cold bath",
@@ -505,6 +517,12 @@ const fr: Messages = {
   noHabitChecks: "Aucune coche pour cette période.",
   habitSaveFailed: "Impossible d’enregistrer l’habitude.",
   habitLoadFailed: "Impossible de charger le suivi des habitudes.",
+  list: "Liste",
+  settings: "Réglages",
+  deleteAllHistory: "Supprimer tout l’historique",
+  confirmDeleteAllHistory: "Confirmer la suppression de tout l’historique",
+  historyDeleted: "Historique supprimé.",
+  historyDeleteFailed: "Impossible de supprimer l’historique.",
   habitNames: {
     weight: "Poids",
     cold_bath: "Bain froid",

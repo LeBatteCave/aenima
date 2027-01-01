@@ -2,10 +2,11 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HabitPanel } from "@/components/HabitPanel";
-import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
+import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
+import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/HistoryVisuals";
 import { TrainingPanel } from "@/components/TrainingPanel";
 import { WeightPanel } from "@/components/WeightPanel";
-import { inHistoryRange, localDateFromIso, localDateKey, type HistoryRange } from "@/lib/habit-model";
+import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, weekDates, type HistoryRange } from "@/lib/habit-model";
 import { WheelColumn } from "@/components/WheelColumn";
 import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
 import {
@@ -85,6 +86,7 @@ function MeditationHistory({
   loadError,
   pendingDelete,
   onDelete,
+  list,
 }: {
   lang: Lang;
   range: HistoryRange;
@@ -95,13 +97,59 @@ function MeditationHistory({
   loadError: boolean;
   pendingDelete: string | null;
   onDelete: (id: string) => void;
+  list: boolean;
 }) {
   const t = messages(lang);
   const today = localDateKey();
   const visible = sessions.filter((session) => inHistoryRange(localDateFromIso(session.completedAt), range, today));
+  const done = new Set(visible.map((session) => localDateFromIso(session.completedAt)));
+  if (list) {
+    return (
+      <section className="panel">
+        <h2>{t.list}</h2>
+        {loadError ? <p className="error">{t.loadLogError}</p> : null}
+        {sessions.length === 0 ? <p className="empty">{t.noSessions}</p> : null}
+        <ul className="history">
+          {sessions.map((session) => (
+            <li key={session.id}>
+              <div>
+                <strong>{formatTotal(session.durationSeconds, lang)}</strong>
+                <span>{formatWhen(session.completedAt, lang)}</span>
+                {session.note ? <em>{session.note}</em> : null}
+              </div>
+              <button
+                type="button"
+                className={pendingDelete === session.id ? "delete confirming" : "delete"}
+                aria-label={pendingDelete === session.id ? t.confirm : t.deleteSession}
+                onClick={() => onDelete(session.id)}
+              >
+                {pendingDelete === session.id ? (
+                  t.confirm
+                ) : (
+                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                    <path d="M3.2 3.2l9.6 9.6M12.8 3.2L3.2 12.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                  </svg>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
+  const dates = range === "week" ? weekDates(today) : range === "month" ? monthDates(today) : yearDates(today);
+  const weekday = parseLocalDate(dates[0] ?? today).getDay();
   return (
     <>
       <RangeTabs lang={lang} range={range} onChange={onRange} />
+      <section className="panel">
+        <h2>{t.history}</h2>
+        {range === "week" ? (
+          <HabitBars rows={[{ label: t.meditation, count: done.size, total: 7 }]} />
+        ) : (
+          <DaySquares dates={dates} done={done} lang={lang} leading={weekday === 0 ? 6 : weekday - 1} />
+        )}
+      </section>
       <section className="totals">
         <p className="eyebrow">{t.sinceYouStarted}</p>
         <p className="total">{formatTotal(stats.totalSeconds, lang)}</p>
@@ -127,36 +175,6 @@ function MeditationHistory({
             {community.meditatorCount} {community.meditatorCount === 1 ? t.meditator : t.meditators}
           </span>
         </div>
-      </section>
-      <section className="panel">
-        <h2>{t.history}</h2>
-        {loadError ? <p className="error">{t.loadLogError}</p> : null}
-        {visible.length === 0 ? <p className="empty">{t.noSessions}</p> : null}
-        <ul className="history">
-          {visible.map((session) => (
-            <li key={session.id}>
-              <div>
-                <strong>{formatTotal(session.durationSeconds, lang)}</strong>
-                <span>{formatWhen(session.completedAt, lang)}</span>
-                {session.note ? <em>{session.note}</em> : null}
-              </div>
-              <button
-                type="button"
-                className={pendingDelete === session.id ? "delete confirming" : "delete"}
-                aria-label={pendingDelete === session.id ? t.confirm : t.deleteSession}
-                onClick={() => onDelete(session.id)}
-              >
-                {pendingDelete === session.id ? (
-                  t.confirm
-                ) : (
-                  <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-                    <path d="M3.2 3.2l9.6 9.6M12.8 3.2L3.2 12.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                  </svg>
-                )}
-              </button>
-            </li>
-          ))}
-        </ul>
       </section>
     </>
   );
@@ -185,7 +203,8 @@ export function AenimaApp({
   const [lang, setLang] = useState<Lang>(savedLang ?? initialLang);
   const [unit, setUnit] = useState<WeightUnit>(isWeightUnit(savedWeightUnit) ? savedWeightUnit : DEFAULT_WEIGHT_UNIT);
   const [tab, setTab] = useState<Tab>("habits");
-  const [meditationHistory, setMeditationHistory] = useState(false);
+  const [meditationView, setMeditationView] = useState<SectionView>("main");
+  const [pendingClear, setPendingClear] = useState(false);
   const [meditationRange, setMeditationRange] = useState<HistoryRange>("week");
   const [sessions, setSessions] = useState<Session[]>([]);
   const [stats, setStats] = useState<Stats>({
@@ -573,6 +592,22 @@ export function AenimaApp({
     setMode("countdown");
   }
 
+  async function clearHistory() {
+    const response = await fetch("/api/history/clear", { method: "POST" });
+    setPendingClear(false);
+    if (response.status === 401) {
+      window.location.reload();
+      return;
+    }
+    if (!response.ok) {
+      setStatus(t.historyDeleteFailed);
+      return;
+    }
+    setSessions([]);
+    setStatus(t.historyDeleted);
+    window.location.reload();
+  }
+
   async function signOut(allDevices: boolean) {
     if (allDevices && !pendingSignOutAll) {
       setPendingSignOutAll(true);
@@ -754,7 +789,7 @@ export function AenimaApp({
                     setMenuOpen(false);
                   }}
                 >
-                  {t.account}
+                  {t.settings}
                 </button>
               </div>
             ) : null}
@@ -770,11 +805,12 @@ export function AenimaApp({
         <>
           <SectionTabs
             lang={lang}
-            history={meditationHistory}
+            view={meditationView}
             mainLabel={t.meditation}
-            onChange={setMeditationHistory}
+            list
+            onChange={setMeditationView}
           />
-          {meditationHistory ? (
+          {meditationView !== "main" ? (
             <MeditationHistory
               lang={lang}
               range={meditationRange}
@@ -785,6 +821,7 @@ export function AenimaApp({
               loadError={loadError}
               pendingDelete={pendingDelete}
               onDelete={(id) => void removeSession(id)}
+              list={meditationView === "list"}
             />
           ) : (
         <section className="timer-card">
@@ -880,7 +917,13 @@ export function AenimaApp({
       )}
 
       {accountOpen ? (
-        <div className="modal-backdrop" onClick={() => setAccountOpen(false)}>
+        <div
+          className="modal-backdrop"
+          onClick={() => {
+            setAccountOpen(false);
+            setPendingClear(false);
+          }}
+        >
           <section
             className="modal"
             role="dialog"
@@ -890,10 +933,17 @@ export function AenimaApp({
           >
             <div className="modal-head">
               <div>
-                <p className="eyebrow">{t.account}</p>
+                <p className="eyebrow">{t.settings}</p>
                 <h2 id="account-title">{username}</h2>
               </div>
-              <button type="button" className="ghost" onClick={() => setAccountOpen(false)}>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => {
+                  setAccountOpen(false);
+                  setPendingClear(false);
+                }}
+              >
                 {t.close}
               </button>
             </div>
@@ -947,6 +997,19 @@ export function AenimaApp({
                 {t.changePassword}
               </button>
             </form>
+            <button
+              type="button"
+              className="ghost wide"
+              onClick={() => {
+                if (!pendingClear) {
+                  setPendingClear(true);
+                  return;
+                }
+                void clearHistory();
+              }}
+            >
+              {pendingClear ? t.confirmDeleteAllHistory : t.deleteAllHistory}
+            </button>
             <div className="account-actions">
               <button type="button" className="ghost" onClick={() => void signOut(false)}>
                 {t.signOut}
