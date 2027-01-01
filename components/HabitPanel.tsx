@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RangeTabs, SectionTabs } from "@/components/HistoryTabs";
+import { DeleteButton } from "@/components/DeleteButton";
+import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
 import { DaySquares, HabitBars, WeightLine, monthDates, yearDates } from "@/components/HistoryVisuals";
 import {
   HABIT_KEYS,
@@ -15,8 +16,8 @@ import {
   type HabitRow,
   type HistoryRange,
 } from "@/lib/habit-model";
-import { messages, type Lang } from "@/lib/i18n";
-import { kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
+import { formatDay, messages, type Lang } from "@/lib/i18n";
+import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
 type WeightEntry = { id: string; date: string; weightKg: number };
 
@@ -53,15 +54,18 @@ export function HabitPanel({
   onStatus: (message: string) => void;
 }) {
   const t = messages(lang);
-  const [history, setHistory] = useState(false);
+  const [view, setView] = useState<SectionView>("main");
   const [range, setRange] = useState<HistoryRange>("week");
   const [today, setToday] = useState(localDateKey());
   const [rows, setRows] = useState<HabitRow[]>([]);
   const [checks, setChecks] = useState<HabitCheck[]>([]);
   const [weights, setWeights] = useState<WeightEntry[]>([]);
+  const [allWeights, setAllWeights] = useState<WeightEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loadError, setLoadError] = useState(false);
   const [ready, setReady] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const history = view === "history";
 
   const week = useMemo(() => weekDates(today), [today]);
   const bounds = useMemo(() => (history ? rangeBounds(range, today) : { from: week[0], to: week[6] }), [history, range, today, week]);
@@ -94,6 +98,45 @@ export function HabitPanel({
       setReady(true);
     });
   }, [refresh]);
+
+  useEffect(() => {
+    if (view !== "list") return;
+    let cancelled = false;
+    void fetch("/api/weights", { cache: "no-store" })
+      .then(async (response) => {
+        if (response.status === 401) {
+          window.location.reload();
+          return null;
+        }
+        if (!response.ok) throw new Error("load");
+        return (await response.json()) as { entries: WeightEntry[] };
+      })
+      .then((data) => {
+        if (!cancelled && data) setAllWeights(data.entries);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view]);
+
+  async function removeWeight(id: string) {
+    if (pendingDelete !== id) {
+      setPendingDelete(id);
+      return;
+    }
+    const response = await fetch(`/api/weights/${id}`, { method: "DELETE" });
+    setPendingDelete(null);
+    if (!response.ok) {
+      onStatus(t.deleteFailed);
+      return;
+    }
+    const data = (await response.json()) as { entries: WeightEntry[] };
+    setAllWeights(data.entries);
+    setWeights(data.entries.filter((entry) => entry.date >= bounds.from && entry.date <= bounds.to));
+  }
 
   const checked = useMemo(() => {
     const set = new Set(checks.map((check) => `${check.habitKey}:${check.date}`));
@@ -175,15 +218,31 @@ export function HabitPanel({
 
   return (
     <>
-      <SectionTabs
-        lang={lang}
-        view={history ? "history" : "main"}
-        onChange={(view) => setHistory(view === "history")}
-        mainLabel={t.habits}
-      />
+      <SectionTabs lang={lang} view={view} onChange={setView} mainLabel={t.habits} list />
       {history ? <RangeTabs lang={lang} range={range} onChange={setRange} /> : null}
       {loadError ? <p className="error">{t.habitLoadFailed}</p> : null}
-      {!ready ? null : history ? (
+      {!ready ? null : view === "list" ? (
+        <section className="panel">
+          <h2>{t.list}</h2>
+          {allWeights.length === 0 ? <p className="empty">{t.noWeights}</p> : null}
+          <ul className="history">
+            {allWeights.map((entry) => (
+              <li key={entry.id}>
+                <div>
+                  <strong>{formatWeight(entry.weightKg, unit, lang)}</strong>
+                  <span>{formatDay(`${entry.date}T12:00:00`, lang)}</span>
+                </div>
+                <DeleteButton
+                  confirming={pendingDelete === entry.id}
+                  confirmLabel={t.confirm}
+                  label={t.deleteWeight}
+                  onClick={() => void removeWeight(entry.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : history ? (
         <section className="panel habit-history">
           <h2>{t.history}</h2>
           <div className="habit-history-row">
@@ -215,11 +274,6 @@ export function HabitPanel({
         <section className="panel habit-board" data-ready="true">
           <p className="eyebrow">{t.habits}</p>
           <h2>{t.habitTracker}</h2>
-          <div className="habit-weekdays" aria-hidden="true">
-            {letters.map((letter, index) => (
-              <span key={`${letter}-${index}`}>{letter}</span>
-            ))}
-          </div>
           {rows.length === 0 ? <p className="empty">{t.noHabitRows}</p> : null}
           {rows.map((row) => (
             <div key={row.id} className="habit-row">
@@ -255,6 +309,7 @@ export function HabitPanel({
                   if (row.habitKey === "weight") {
                     return (
                       <label key={date} className="habit-day weight-day">
+                        <span className="weight-day-letter">{letters[index]}</span>
                         <input
                           type="text"
                           inputMode="decimal"
@@ -288,7 +343,9 @@ export function HabitPanel({
                         if (row.habitKey === "") return;
                         void toggleCheck(row.habitKey, date, !on);
                       }}
-                    />
+                    >
+                      {letters[index]}
+                    </button>
                   );
                 })}
               </div>

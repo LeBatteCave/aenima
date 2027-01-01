@@ -6,7 +6,6 @@ import { HabitPanel } from "@/components/HabitPanel";
 import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
 import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/HistoryVisuals";
 import { TrainingPanel } from "@/components/TrainingPanel";
-import { WeightPanel } from "@/components/WeightPanel";
 import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, weekDates, type HistoryRange } from "@/lib/habit-model";
 import { WheelColumn } from "@/components/WheelColumn";
 import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
@@ -51,7 +50,7 @@ type Community = {
 
 type Mode = "countdown" | "open";
 type Phase = "idle" | "running" | "paused" | "saving";
-type Tab = "habits" | "timer" | "training" | "weight";
+type Tab = "habits" | "timer" | "training";
 
 type Quote = {
   id: string;
@@ -740,7 +739,6 @@ export function AenimaApp({
                     ["habits", t.habits],
                     ["timer", t.timer],
                     ["training", t.training],
-                    ["weight", t.weight],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -927,10 +925,8 @@ export function AenimaApp({
         </section>
           )}
         </>
-      ) : tab === "training" ? (
-        <TrainingPanel lang={lang} unit={unit} onStatus={setStatus} />
       ) : (
-        <WeightPanel lang={lang} unit={unit} onStatus={setStatus} />
+        <TrainingPanel lang={lang} unit={unit} onStatus={setStatus} />
       )}
 
       {accountOpen ? (
