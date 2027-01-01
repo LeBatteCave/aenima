@@ -221,6 +221,7 @@ export function AenimaApp({
   const [inviteCode, setInviteCode] = useState("");
   const [accountOpen, setAccountOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
+  const [whyOpen, setWhyOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -745,12 +746,13 @@ export function AenimaApp({
                     key={id}
                     type="button"
                     role="menuitem"
-                    className={!accountOpen && !contactOpen && tab === id ? "menu-item selected" : "menu-item"}
-                    aria-current={!accountOpen && !contactOpen && tab === id ? "page" : undefined}
+                    className={!accountOpen && !contactOpen && !whyOpen && tab === id ? "menu-item selected" : "menu-item"}
+                    aria-current={!accountOpen && !contactOpen && !whyOpen && tab === id ? "page" : undefined}
                     onClick={() => {
                       setTab(id);
                       setAccountOpen(false);
                       setContactOpen(false);
+                      setWhyOpen(false);
                       setMenuOpen(false);
                     }}
                   >
@@ -795,9 +797,10 @@ export function AenimaApp({
                 <button
                   type="button"
                   role="menuitem"
-                  className={contactOpen ? "menu-item selected" : "menu-item"}
+                  className={contactOpen && !whyOpen ? "menu-item selected" : "menu-item"}
                   onClick={() => {
                     setContactOpen(true);
+                    setWhyOpen(false);
                     setAccountOpen(false);
                     setMenuOpen(false);
                   }}
@@ -809,10 +812,31 @@ export function AenimaApp({
           </div>
           <p className="eyebrow username">{displayName || username}</p>
         </div>
-        <h1>Ænima</h1>
+        <button
+          type="button"
+          className="app-name"
+          onClick={() => {
+            setWhyOpen(true);
+            setContactOpen(false);
+            setAccountOpen(false);
+            setMenuOpen(false);
+          }}
+        >
+          <h1>Ænima</h1>
+        </button>
       </header>
 
-      {contactOpen ? (
+      {whyOpen ? (
+        <section className="panel why-page">
+          <h2>{t.whyAenima}</h2>
+          {t.whyAenimaParagraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+          <button type="button" className="ghost" onClick={() => setWhyOpen(false)}>
+            {t.close}
+          </button>
+        </section>
+      ) : contactOpen ? (
         <ContactPanel lang={lang} isOwner={isOwner} onStatus={setStatus} />
       ) : tab === "habits" ? (
         <HabitPanel lang={lang} unit={unit} onStatus={setStatus} />
