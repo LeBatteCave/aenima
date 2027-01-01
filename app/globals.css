@@ -396,18 +396,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .habit-board h2 { margin-bottom: 12px; }
 
-.habit-weekdays,
 .habit-days {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
-}
-
-.habit-weekdays {
-  margin-bottom: 8px;
-  color: var(--muted);
-  font-size: 0.72rem;
-  text-align: center;
 }
 
 .habit-bars { display: grid; gap: 8px; }
@@ -462,6 +454,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .habit-day.checked {
   background: var(--yellow);
   border-color: var(--yellow);
+  color: #111;
 }
 
 .habit-day:disabled { opacity: 0.35; }
@@ -469,13 +462,21 @@ button:disabled { opacity: 0.5; cursor: default; }
 .weight-day {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 1px;
   padding: 2px;
+}
+
+.weight-day-letter {
+  color: var(--muted);
+  font-size: 0.62rem;
+  line-height: 1;
 }
 
 .weight-day input {
   width: 100%;
   min-width: 0;
-  padding: 2px;
+  padding: 0 2px;
   text-align: center;
   background: transparent;
   color: var(--text);

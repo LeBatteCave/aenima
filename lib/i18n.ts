@@ -7,7 +7,6 @@ export type Messages = {
   timer: string;
   history: string;
   training: string;
-  weight: string;
   account: string;
   menu: string;
   meditation: string;
@@ -106,12 +105,8 @@ export type Messages = {
   intervalSaveFailed: string;
   intervalSessionSaved: string;
   optionalExercise: string;
-  todayWeight: string;
-  weightDate: string;
-  saveWeight: string;
   weightTrend: string;
   noWeights: string;
-  loadWeightError: string;
   saveWeightFailed: string;
   unitSaveFailed: string;
   signIn: string;
@@ -198,7 +193,6 @@ const en: Messages = {
   timer: "Timer",
   history: "History",
   training: "Training",
-  weight: "Weight",
   account: "Account",
   menu: "Menu",
   meditation: "Meditation",
@@ -297,12 +291,8 @@ const en: Messages = {
   intervalSaveFailed: "Could not save the interval workout.",
   intervalSessionSaved: "Interval session saved.",
   optionalExercise: "Exercise name (optional)",
-  todayWeight: "Today’s weight",
-  weightDate: "Date",
-  saveWeight: "Save weight",
   weightTrend: "Weight trend",
   noWeights: "No weight entries yet.",
-  loadWeightError: "Could not load your weight log.",
   saveWeightFailed: "Could not save that weight.",
   unitSaveFailed: "Could not save the unit.",
   signIn: "Sign in",
@@ -389,7 +379,6 @@ const fr: Messages = {
   timer: "Minuterie",
   history: "Historique",
   training: "Entraînement",
-  weight: "Poids",
   account: "Compte",
   menu: "Menu",
   meditation: "Méditation",
@@ -488,12 +477,8 @@ const fr: Messages = {
   intervalSaveFailed: "Impossible d’enregistrer la séance d’intervalles.",
   intervalSessionSaved: "Séance d’intervalles ajoutée à l’historique.",
   optionalExercise: "Nom de l’exercice (optionnel)",
-  todayWeight: "Poids d'aujourd'hui",
-  weightDate: "Date",
-  saveWeight: "Enregistrer le poids",
   weightTrend: "Tendance du poids",
   noWeights: "Aucune entrée de poids pour l'instant.",
-  loadWeightError: "Impossible de charger votre journal de poids.",
   saveWeightFailed: "Impossible d'enregistrer ce poids.",
   unitSaveFailed: "Impossible d'enregistrer l'unité.",
   signIn: "Connexion",
