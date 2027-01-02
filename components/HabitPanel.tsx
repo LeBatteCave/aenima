@@ -246,6 +246,18 @@ export function HabitPanel({
     .filter((key): key is HabitKey => key !== "")
     .filter((key, index, keys) => keys.indexOf(key) === index);
   const historyHabits = selectedHabits;
+  const boardRows = useMemo(() => {
+    const open: HabitRow[] = [];
+    const done: HabitRow[] = [];
+    for (const row of rows) {
+      const finished =
+        row.habitKey === "weight"
+          ? weightByDate.has(today)
+          : row.habitKey !== "" && checked.has(`${row.habitKey}:${today}`);
+      (finished ? done : open).push(row);
+    }
+    return [...open, ...done];
+  }, [rows, checked, weightByDate, today]);
 
   return (
     <>
@@ -439,7 +451,7 @@ export function HabitPanel({
           <p className="eyebrow">{t.habits}</p>
           <h2>{t.habitTracker}</h2>
           {rows.length === 0 ? <p className="empty">{t.noHabitRows}</p> : null}
-          {rows.map((row) => (
+          {boardRows.map((row) => (
             <div key={row.id} className="habit-row">
               <div className="habit-row-head">
                 <select
