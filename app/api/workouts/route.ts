@@ -1,4 +1,5 @@
 import { csrfAllowed, json, rateLimit, requireUser } from "@/lib/guard";
+import { sessionKind } from "@/lib/session-kind";
 import { normalizeTimeZone } from "@/lib/sessions";
 import {
   getActiveWorkout,
@@ -17,11 +18,12 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const timeZone = normalizeTimeZone(url.searchParams.get("tz"));
+  const kind = sessionKind(url.searchParams.get("kind"));
   const [active, workouts, weekly, exerciseNames] = await Promise.all([
-    getActiveWorkout(user.id),
-    listWorkouts(user.id),
-    loadWeeklyTraining(user.id, timeZone),
-    listExerciseNames(user.id),
+    getActiveWorkout(user.id, kind),
+    listWorkouts(user.id, kind),
+    loadWeeklyTraining(user.id, timeZone, kind),
+    listExerciseNames(user.id, kind),
   ]);
   return json({ active, workouts, weekly, exerciseNames });
 }
@@ -34,6 +36,7 @@ export async function POST(request: Request) {
     return json({ error: "Too many saves. Try again later." }, 429);
   }
 
-  const active = await startWorkout(user.id);
+  const kind = sessionKind(new URL(request.url).searchParams.get("kind"));
+  const active = await startWorkout(user.id, kind);
   return json({ active }, 201);
 }

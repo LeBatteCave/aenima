@@ -5,6 +5,7 @@ import {
   parseIntervalWorkoutInput,
   updateIntervalWorkout,
 } from "@/lib/intervals";
+import { sessionKind } from "@/lib/session-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,9 +27,10 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
   const { id } = await context.params;
   try {
-    const workout = await updateIntervalWorkout(user.id, id, parseIntervalWorkoutInput(body));
+    const kind = sessionKind(new URL(request.url).searchParams.get("kind"));
+    const workout = await updateIntervalWorkout(user.id, id, parseIntervalWorkoutInput(body), kind);
     if (!workout) return json({ error: "Not found" }, 404);
-    const workouts = await listIntervalWorkouts(user.id);
+    const workouts = await listIntervalWorkouts(user.id, kind);
     return json({ workout, workouts });
   } catch {
     return json({ error: "Invalid request" }, 400);
@@ -44,8 +46,9 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   }
 
   const { id } = await context.params;
-  const deleted = await deleteIntervalWorkout(user.id, id);
+  const kind = sessionKind(new URL(request.url).searchParams.get("kind"));
+  const deleted = await deleteIntervalWorkout(user.id, id, kind);
   if (!deleted) return json({ error: "Not found" }, 404);
-  const workouts = await listIntervalWorkouts(user.id);
+  const workouts = await listIntervalWorkouts(user.id, kind);
   return json({ ok: true, workouts });
 }

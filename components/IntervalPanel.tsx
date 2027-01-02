@@ -54,10 +54,12 @@ export function IntervalPanel({
   lang,
   onStatus,
   onSessionSaved,
+  section = "training",
 }: {
   lang: Lang;
   onStatus: (message: string) => void;
   onSessionSaved: () => void;
+  section?: "training" | "yoga";
 }) {
   const t = messages(lang);
   const [workouts, setWorkouts] = useState<IntervalWorkout[]>([]);
@@ -94,7 +96,7 @@ export function IntervalPanel({
   const timeline = useMemo(() => buildIntervalTimeline(blocks), [blocks]);
 
   const persistPrefs = useCallback(async (nextId: string | null, nextName: string, nextBlocks: IntervalBlock[]) => {
-    await fetch("/api/intervals/prefs", {
+    await fetch(`/api/intervals/prefs?kind=${section}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -102,10 +104,10 @@ export function IntervalPanel({
         lastSettings: { name: nextName, blocks: nextBlocks },
       }),
     }).catch(() => undefined);
-  }, []);
+  }, [section]);
 
   const refresh = useCallback(async () => {
-    const response = await fetch("/api/intervals", { cache: "no-store" });
+    const response = await fetch(`/api/intervals?kind=${section}`, { cache: "no-store" });
     if (response.status === 401) {
       window.location.reload();
       return;
@@ -129,7 +131,7 @@ export function IntervalPanel({
     }
     setLoadError(false);
     setReady(true);
-  }, []);
+  }, [section]);
 
   useEffect(() => {
     refresh().catch(() => {
@@ -193,7 +195,7 @@ export function IntervalPanel({
         window.setTimeout(() => void playIntervalFinish(), 480);
       }
       try {
-        const response = await fetch(`/api/intervals/complete?tz=${encodeURIComponent(timeZone())}`, {
+        const response = await fetch(`/api/intervals/complete?tz=${encodeURIComponent(timeZone())}&kind=${section}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ name: nameRef.current.trim() || t.quickStart, durationSeconds }),
@@ -204,13 +206,13 @@ export function IntervalPanel({
         }
         if (!response.ok) throw new Error("save");
         onStatus(t.intervalSessionSaved);
-        await checkHabitToday("training").catch(() => undefined);
+        await checkHabitToday(section === "yoga" ? "yoga" : "training").catch(() => undefined);
         onSessionSaved();
       } catch {
         onStatus(t.intervalSaveFailed);
       }
     },
-    [elapsedMs, onSessionSaved, onStatus, releaseWakeLock, t.intervalSaveFailed, t.intervalSessionSaved, t.quickStart],
+    [elapsedMs, onSessionSaved, onStatus, releaseWakeLock, section, t.intervalSaveFailed, t.intervalSessionSaved, t.quickStart],
   );
 
   const syncDisplay = useCallback(() => {
@@ -269,7 +271,7 @@ export function IntervalPanel({
       onStatus(t.intervalSaveFailed);
       return;
     }
-    const response = await fetch(selectedId ? `/api/intervals/${selectedId}` : "/api/intervals", {
+    const response = await fetch(selectedId ? `/api/intervals/${selectedId}?kind=${section}` : `/api/intervals?kind=${section}`, {
       method: selectedId ? "PATCH" : "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
@@ -294,7 +296,7 @@ export function IntervalPanel({
       setPendingDelete(id);
       return;
     }
-    const response = await fetch(`/api/intervals/${id}`, { method: "DELETE" });
+    const response = await fetch(`/api/intervals/${id}?kind=${section}`, { method: "DELETE" });
     setPendingDelete(null);
     if (!response.ok) {
       onStatus(t.deleteFailed);
@@ -370,7 +372,7 @@ export function IntervalPanel({
   if (running) {
     return (
       <section className={`timer-card interval-run ${phaseKind === "pause" ? "pause" : "effort"}`}>
-        <p className="eyebrow">{homeExerciseLabel(phaseName, lang) || name || t.intervalTimer}</p>
+        <p className="eyebrow">{homeExerciseLabel(phaseName, lang, section) || name || t.intervalTimer}</p>
         <p className="interval-phase">{phaseKind === "pause" ? t.pausePhase : t.effort}</p>
         <p className="interval-remain">{formatRemain(remainingMs)}</p>
         <p className="interval-rep">{repLabel}</p>
@@ -438,7 +440,7 @@ export function IntervalPanel({
             className={index === blockIndex ? "chip selected" : "chip"}
             onClick={() => setBlockIndex(index)}
           >
-            {homeExerciseLabel(block.name, lang) || `${t.block} ${index + 1}`}
+            {homeExerciseLabel(block.name, lang, section) || `${t.block} ${index + 1}`}
           </button>
         ))}
         <button
@@ -459,14 +461,14 @@ export function IntervalPanel({
         {t.optionalExercise}
         <select
           className="interval-exercise-select"
-          value={homeExerciseValue(currentBlock.name)}
+          value={homeExerciseValue(currentBlock.name, section)}
           onChange={(event) => updateBlock({ name: event.target.value })}
         >
           <option value="">-</option>
-          {currentBlock.name && !homeExercisesFor(lang).some((item) => item.key === homeExerciseValue(currentBlock.name)) ? (
+          {currentBlock.name && !homeExercisesFor(lang, section).some((item) => item.key === homeExerciseValue(currentBlock.name, section)) ? (
             <option value={currentBlock.name}>{currentBlock.name}</option>
           ) : null}
-          {homeExercisesFor(lang).map((item) => (
+          {homeExercisesFor(lang, section).map((item) => (
             <option key={item.key} value={item.key}>
               {item[lang]}
             </option>

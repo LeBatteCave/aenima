@@ -79,10 +79,12 @@ export function TrainingPanel({
   lang,
   unit,
   onStatus,
+  section = "training",
 }: {
   lang: Lang;
   unit: WeightUnit;
   onStatus: (message: string) => void;
+  section?: "training" | "yoga";
 }) {
   const t = messages(lang);
   const [active, setActive] = useState<Workout | null>(null);
@@ -112,7 +114,7 @@ export function TrainingPanel({
   const editorWorkout = active ?? justSaved ?? workouts.find((workout) => workout.id === expandedId) ?? null;
 
   const refresh = useCallback(async () => {
-    const response = await fetch(`/api/workouts?tz=${encodeURIComponent(timeZone())}`, { cache: "no-store" });
+    const response = await fetch(`/api/workouts?tz=${encodeURIComponent(timeZone())}&kind=${section}`, { cache: "no-store" });
     if (response.status === 401) {
       window.location.reload();
       return;
@@ -133,7 +135,7 @@ export function TrainingPanel({
       setJustSaved(null);
       setElapsed(elapsedFrom(data.active.startedAt));
     }
-  }, []);
+  }, [section]);
 
   useEffect(() => {
     refresh().catch(() => setLoadError(true));
@@ -184,7 +186,7 @@ export function TrainingPanel({
     if (busy) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/workouts", { method: "POST" });
+      const response = await fetch(`/api/workouts?kind=${section}`, { method: "POST" });
       if (response.status === 401) {
         window.location.reload();
         return;
@@ -207,7 +209,7 @@ export function TrainingPanel({
     if (busy) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/workouts/stop?tz=${encodeURIComponent(timeZone())}`, { method: "POST" });
+      const response = await fetch(`/api/workouts/stop?tz=${encodeURIComponent(timeZone())}&kind=${section}`, { method: "POST" });
       if (response.status === 401) {
         window.location.reload();
         return;
@@ -226,7 +228,7 @@ export function TrainingPanel({
       setExerciseNames(data.exerciseNames);
       setExpandedId(data.workout.id);
       setElapsed(data.workout.durationSeconds ?? 0);
-      await checkHabitToday("training").catch(() => undefined);
+      await checkHabitToday(section === "yoga" ? "yoga" : "training").catch(() => undefined);
       onStatus(t.workoutSaved);
     } catch {
       onStatus(t.saveWorkoutFailed);
@@ -304,7 +306,7 @@ export function TrainingPanel({
       setPendingDelete(key);
       return;
     }
-    const response = await fetch(`/api/workouts/${id}?tz=${encodeURIComponent(timeZone())}`, { method: "DELETE" });
+    const response = await fetch(`/api/workouts/${id}?tz=${encodeURIComponent(timeZone())}&kind=${section}`, { method: "DELETE" });
     setPendingDelete(null);
     if (!response.ok) {
       onStatus(t.deleteFailed);
@@ -331,7 +333,7 @@ export function TrainingPanel({
   );
   const loggedExercises = [...new Set(workouts.flatMap((workout) => workout.exercises.map((exercise) => exercise.name)))]
     .filter((name) => name.trim() !== "")
-    .sort((left, right) => homeExerciseLabel(left, lang).localeCompare(homeExerciseLabel(right, lang), lang));
+    .sort((left, right) => homeExerciseLabel(left, lang, section).localeCompare(homeExerciseLabel(right, lang, section), lang));
   const selectedExercise =
     historyExercise && loggedExercises.includes(historyExercise) ? historyExercise : (loggedExercises[0] ?? null);
   const exerciseDays = useMemo(() => {
@@ -346,7 +348,7 @@ export function TrainingPanel({
 
   return (
     <>
-      <SectionTabs lang={lang} view={view} onChange={setView} mainLabel={t.training} list />
+      <SectionTabs lang={lang} view={view} onChange={setView} mainLabel={section === "yoga" ? t.yogaStretch : t.training} list />
       {view === "history" ? (
         <>
           <RangeTabs lang={lang} range={historyRange} onChange={setHistoryRange} />
@@ -356,7 +358,7 @@ export function TrainingPanel({
               <HabitBars
                 rows={[
                   {
-                    label: t.training,
+                    label: section === "yoga" ? t.yogaStretch : t.training,
                     count: new Set(visibleWorkouts.map((workout) => localDateFromIso(workout.endedAt ?? workout.startedAt))).size,
                     total: 7,
                   },
@@ -374,7 +376,7 @@ export function TrainingPanel({
                 >
                   {loggedExercises.map((exerciseName) => (
                     <option key={exerciseName} value={exerciseName}>
-                      {homeExerciseLabel(exerciseName, lang)}
+                      {homeExerciseLabel(exerciseName, lang, section)}
                     </option>
                   ))}
                 </select>
@@ -419,7 +421,7 @@ export function TrainingPanel({
                   });
                   return (
                     <section className="panel habit-history habit-month-card">
-                      <strong>{homeExerciseLabel(selectedExercise, lang)}</strong>
+                      <strong>{homeExerciseLabel(selectedExercise, lang, section)}</strong>
                       <h2>{monthTitle}</h2>
                       <p className="month-count">
                         {score.done}/{score.total} · {score.percent}%
@@ -444,7 +446,7 @@ export function TrainingPanel({
                   );
                   return (
                     <section className="panel habit-history habit-month-card">
-                      <strong>{homeExerciseLabel(selectedExercise, lang)}</strong>
+                      <strong>{homeExerciseLabel(selectedExercise, lang, section)}</strong>
                       <h2>{year}</h2>
                       <p className="month-count">{yearScore.percent}%</p>
                       <div className="year-months">
@@ -636,7 +638,7 @@ export function TrainingPanel({
         </div>
       </section>
 
-      <IntervalPanel lang={lang} onStatus={onStatus} onSessionSaved={() => void refresh().catch(() => setLoadError(true))} />
+      <IntervalPanel lang={lang} section={section} onStatus={onStatus} onSessionSaved={() => void refresh().catch(() => setLoadError(true))} />
 
       {editorWorkout ? (
         <section className="panel">
@@ -711,7 +713,7 @@ export function TrainingPanel({
           <span>
             {weekly.workoutCount} {weekly.workoutCount === 1 ? t.workout : t.workouts}
           </span>
-          <span>{t.trainingTime}</span>
+          <span>{section === "yoga" ? t.yogaTime : t.trainingTime}</span>
         </div>
       </section>
         </>

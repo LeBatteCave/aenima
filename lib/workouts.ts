@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
 import { isUuid, normalizeTimeZone } from "./sessions";
+import type { SessionKind } from "./session-kind";
 
 export type ExerciseView = {
   id: string;
@@ -106,14 +107,15 @@ async function exercisesFor(userId: string, workoutIds: string[]): Promise<Map<s
   return grouped;
 }
 
-export async function getActiveWorkout(userId: string): Promise<WorkoutView | null> {
+export async function getActiveWorkout(userId: string, kind: SessionKind = "training"): Promise<WorkoutView | null> {
   const rows = await sql<WorkoutRow>(
     `select id, name, started_at, ended_at, duration_seconds
      from workouts
      where user_id = $1
+       and kind = $2
        and ended_at is null
      limit 1`,
-    [userId],
+    [userId, kind],
   );
   const row = rows[0];
   if (!row) return null;
@@ -121,15 +123,16 @@ export async function getActiveWorkout(userId: string): Promise<WorkoutView | nu
   return viewWorkout(row, exercises.get(row.id) ?? []);
 }
 
-export async function listWorkouts(userId: string): Promise<WorkoutView[]> {
+export async function listWorkouts(userId: string, kind: SessionKind = "training"): Promise<WorkoutView[]> {
   const rows = await sql<WorkoutRow>(
     `select id, name, started_at, ended_at, duration_seconds
      from workouts
      where user_id = $1
+       and kind = $2
        and ended_at is not null
      order by ended_at desc
      limit 200`,
-    [userId],
+    [userId, kind],
   );
   const exercises = await exercisesFor(
     userId,
@@ -138,16 +141,21 @@ export async function listWorkouts(userId: string): Promise<WorkoutView[]> {
   return rows.map((row) => viewWorkout(row, exercises.get(row.id) ?? []));
 }
 
-export async function loadWeeklyTraining(userId: string, timeZone: string): Promise<WeeklyTraining> {
+export async function loadWeeklyTraining(
+  userId: string,
+  timeZone: string,
+  kind: SessionKind = "training",
+): Promise<WeeklyTraining> {
   const zone = normalizeTimeZone(timeZone);
   const rows = await sql<{ count: string | number; total: string | number | null }>(
     `select count(*)::int as count,
             coalesce(sum(duration_seconds), 0) as total
      from workouts
      where user_id = $1
+       and kind = $3
        and ended_at is not null
        and (ended_at at time zone $2)::date >= date_trunc('week', (now() at time zone $2)::timestamp)::date`,
-    [userId, zone],
+    [userId, zone, kind],
   );
   return {
     workoutCount: Number(rows[0]?.count ?? 0),
@@ -155,48 +163,51 @@ export async function loadWeeklyTraining(userId: string, timeZone: string): Prom
   };
 }
 
-export async function listExerciseNames(userId: string): Promise<string[]> {
+export async function listExerciseNames(userId: string, kind: SessionKind = "training"): Promise<string[]> {
   const rows = await sql<{ name: string }>(
-    `select name
+    `select workout_exercises.name
      from workout_exercises
-     where user_id = $1
-     group by name
-     order by max(created_at) desc
+     join workouts on workouts.id = workout_exercises.workout_id
+     where workout_exercises.user_id = $1
+       and workouts.kind = $2
+     group by workout_exercises.name
+     order by max(workout_exercises.created_at) desc
      limit 100`,
-    [userId],
+    [userId, kind],
   );
   return rows.map((row) => row.name);
 }
 
-export async function startWorkout(userId: string): Promise<WorkoutView> {
-  const existing = await getActiveWorkout(userId);
+export async function startWorkout(userId: string, kind: SessionKind = "training"): Promise<WorkoutView> {
+  const existing = await getActiveWorkout(userId, kind);
   if (existing) return existing;
   const id = randomUUID();
   try {
     const rows = await sql<WorkoutRow>(
-      `insert into workouts (id, user_id, started_at)
-       values ($1, $2, now())
+      `insert into workouts (id, user_id, started_at, kind)
+       values ($1, $2, now(), $3)
        returning id, name, started_at, ended_at, duration_seconds`,
-      [id, userId],
+      [id, userId, kind],
     );
     return viewWorkout(rows[0], []);
   } catch {
-    const active = await getActiveWorkout(userId);
+    const active = await getActiveWorkout(userId, kind);
     if (active) return active;
     throw new Error("start_failed");
   }
 }
 
-export async function stopWorkout(userId: string): Promise<WorkoutView | null> {
+export async function stopWorkout(userId: string, kind: SessionKind = "training"): Promise<WorkoutView | null> {
   return withTransaction(async (query) => {
     const rows = await query<WorkoutRow>(
       `update workouts
        set ended_at = now(),
            duration_seconds = greatest(1, floor(extract(epoch from (now() - started_at)))::int)
        where user_id = $1
+         and kind = $2
          and ended_at is null
        returning id, name, started_at, ended_at, duration_seconds`,
-      [userId],
+      [userId, kind],
     );
     const row = rows[0];
     if (!row) return null;
@@ -212,17 +223,28 @@ export async function stopWorkout(userId: string): Promise<WorkoutView | null> {
   });
 }
 
-async function ownedWorkout(userId: string, workoutId: string): Promise<WorkoutRow | null> {
+async function ownedWorkout(userId: string, workoutId: string, kind?: SessionKind): Promise<WorkoutRow | null> {
   if (!isUuid(workoutId)) return null;
   const rows = await sql<WorkoutRow>(
     `select id, name, started_at, ended_at, duration_seconds
      from workouts
      where id = $1
        and user_id = $2
+       and ($3::text is null or kind = $3)
      limit 1`,
-    [workoutId, userId],
+    [workoutId, userId, kind ?? null],
   );
   return rows[0] ?? null;
+}
+
+export async function workoutKind(userId: string, workoutId: string): Promise<SessionKind | null> {
+  if (!isUuid(workoutId)) return null;
+  const rows = await sql<{ kind: string }>(
+    `select kind from workouts where id = $1 and user_id = $2 limit 1`,
+    [workoutId, userId],
+  );
+  const kind = rows[0]?.kind;
+  return kind === "yoga" || kind === "training" ? kind : null;
 }
 
 export async function addExercise(
@@ -280,24 +302,31 @@ export async function deleteExercise(userId: string, workoutId: string, exercise
   return Boolean(rows[0]);
 }
 
-export async function deleteWorkout(userId: string, workoutId: string): Promise<boolean> {
+export async function deleteWorkout(userId: string, workoutId: string, kind: SessionKind = "training"): Promise<boolean> {
   if (!isUuid(workoutId)) return false;
   return withTransaction(async (query) => {
-    await query(`delete from workout_exercises where workout_id = $1 and user_id = $2`, [workoutId, userId]);
+    await query(
+      `delete from workout_exercises
+       where workout_id = $1
+         and user_id = $2
+         and exists (select 1 from workouts where id = $1 and user_id = $2 and kind = $3)`,
+      [workoutId, userId, kind],
+    );
     const rows = await query<{ id: string }>(
       `delete from workouts
        where id = $1
          and user_id = $2
+         and kind = $3
          and ended_at is not null
        returning id`,
-      [workoutId, userId],
+      [workoutId, userId, kind],
     );
     return Boolean(rows[0]);
   });
 }
 
-export async function getWorkout(userId: string, workoutId: string): Promise<WorkoutView | null> {
-  const row = await ownedWorkout(userId, workoutId);
+export async function getWorkout(userId: string, workoutId: string, kind?: SessionKind): Promise<WorkoutView | null> {
+  const row = await ownedWorkout(userId, workoutId, kind);
   if (!row) return null;
   const exercises = await exercisesFor(userId, [row.id]);
   return viewWorkout(row, exercises.get(row.id) ?? []);

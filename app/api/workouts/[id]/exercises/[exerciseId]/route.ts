@@ -4,6 +4,7 @@ import {
   deleteExercise,
   getWorkout,
   listExerciseNames,
+  workoutKind,
   parseExerciseName,
   parseExerciseWeightKg,
   parsePositiveInt,
@@ -46,7 +47,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { id, exerciseId } = await context.params;
     const exercise = await updateExercise(user.id, id, exerciseId, readExercise(body));
     if (!exercise) return json({ error: "Not found" }, 404);
-    const [workout, exerciseNames] = await Promise.all([getWorkout(user.id, id), listExerciseNames(user.id)]);
+    const kind = (await workoutKind(user.id, id)) ?? "training";
+    const [workout, exerciseNames] = await Promise.all([getWorkout(user.id, id, kind), listExerciseNames(user.id, kind)]);
     return json({ exercise, workout, exerciseNames });
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
@@ -66,6 +68,7 @@ export async function DELETE(request: Request, context: { params: Promise<{ id: 
   const { id, exerciseId } = await context.params;
   const deleted = await deleteExercise(user.id, id, exerciseId);
   if (!deleted) return json({ error: "Not found" }, 404);
-  const [workout, exerciseNames] = await Promise.all([getWorkout(user.id, id), listExerciseNames(user.id)]);
+  const kind = (await workoutKind(user.id, id)) ?? "training";
+  const [workout, exerciseNames] = await Promise.all([getWorkout(user.id, id, kind), listExerciseNames(user.id, kind)]);
   return json({ ok: true, workout, exerciseNames });
 }
