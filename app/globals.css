@@ -532,6 +532,19 @@ button:disabled { opacity: 0.5; cursor: default; }
   border-color: transparent;
   background: transparent;
 }
+.year-months {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.year-month-label { margin: 0 0 4px; font-weight: 650; }
+.year-month .month-count { margin-bottom: 6px; }
+.month-squares.compact { gap: 2px; }
+.month-squares.compact .month-square {
+  border-radius: 4px;
+  font-size: 0;
+}
+.month-squares.compact .month-square.today { outline-width: 1px; outline-offset: 0; }
 .habit-year-days { margin: 0; color: var(--muted); font-size: 0.86rem; }
 .history-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .history-days .habit-day { display: grid; place-items: center; }
