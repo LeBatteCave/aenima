@@ -7,6 +7,7 @@ import { playIntervalBell, playIntervalFinish, unlockChimeAudio } from "@/lib/ch
 import { messages, type Lang } from "@/lib/i18n";
 import { buildIntervalTimeline, intervalTotalMs, locateIntervalPhase } from "@/lib/interval-clock";
 import { DEFAULT_INTERVAL_BLOCKS, type IntervalBlock, type IntervalWorkout } from "@/lib/interval-model";
+import { checkHabitToday } from "@/lib/habit-today";
 
 type Prefs = {
   lastWorkoutId: string | null;
@@ -195,6 +196,7 @@ export function IntervalPanel({
         }
         if (!response.ok) throw new Error("save");
         onStatus(t.intervalSessionSaved);
+        await checkHabitToday("training").catch(() => undefined);
         onSessionSaved();
       } catch {
         onStatus(t.intervalSaveFailed);

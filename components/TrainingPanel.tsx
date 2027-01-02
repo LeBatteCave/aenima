@@ -7,6 +7,7 @@ import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/Histo
 import { IntervalPanel } from "@/components/IntervalPanel";
 import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, type HistoryRange } from "@/lib/habit-model";
 import { formatTotal, formatWhen, messages, type Lang } from "@/lib/i18n";
+import { checkHabitToday } from "@/lib/habit-today";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
 type Exercise = {
@@ -196,6 +197,7 @@ export function TrainingPanel({
       setExerciseNames(data.exerciseNames);
       setExpandedId(data.workout.id);
       setElapsed(data.workout.durationSeconds ?? 0);
+      await checkHabitToday("training").catch(() => undefined);
       onStatus(t.workoutSaved);
     } catch {
       onStatus(t.saveWorkoutFailed);
