@@ -3,10 +3,11 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
-import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/HistoryVisuals";
+import { HabitBars, MonthSquares, monthDates, yearDates } from "@/components/HistoryVisuals";
 import { IntervalPanel } from "@/components/IntervalPanel";
 import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, type HistoryRange } from "@/lib/habit-model";
-import { formatTotal, formatWhen, messages, type Lang } from "@/lib/i18n";
+import { homeExerciseLabel } from "@/lib/interval-model";
+import { formatTotal, formatWhen, localeFor, messages, type Lang } from "@/lib/i18n";
 import { checkHabitToday } from "@/lib/habit-today";
 import { formatWeight, kgToUnit, parseWeightInput, roundWeight, type WeightUnit } from "@/lib/units";
 
@@ -49,6 +50,31 @@ function elapsedFrom(startedAt: string) {
   return Math.max(0, (Date.now() - new Date(startedAt).getTime()) / 1000);
 }
 
+function mondayPad(date: string): number {
+  const weekday = parseLocalDate(date).getDay();
+  return weekday === 0 ? 6 : weekday - 1;
+}
+
+function shiftMonth(date: string, delta: number): string {
+  const parsed = parseLocalDate(date);
+  return localDateKey(new Date(parsed.getFullYear(), parsed.getMonth() + delta, 1));
+}
+
+function shiftYear(date: string, delta: number): string {
+  const parsed = parseLocalDate(date);
+  return localDateKey(new Date(parsed.getFullYear() + delta, 0, 1));
+}
+
+function countedDates(dates: string[], today: string, current: boolean): string[] {
+  return current ? dates.filter((date) => date <= today) : dates;
+}
+
+function successScore(dates: string[], done: Set<string>) {
+  const count = dates.filter((date) => done.has(date)).length;
+  const percent = dates.length === 0 ? 0 : Math.round((count / dates.length) * 100);
+  return { done: count, total: dates.length, percent };
+}
+
 export function TrainingPanel({
   lang,
   unit,
@@ -76,6 +102,9 @@ export function TrainingPanel({
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const [view, setView] = useState<SectionView>("main");
   const [historyRange, setHistoryRange] = useState<HistoryRange>("week");
+  const [historyExercise, setHistoryExercise] = useState<string | null>(null);
+  const [monthCursor, setMonthCursor] = useState(localDateKey());
+  const [yearCursor, setYearCursor] = useState(localDateKey());
   const unitRef = useRef(unit);
   const activeRef = useRef<Workout | null>(null);
   activeRef.current = active;
@@ -296,9 +325,24 @@ export function TrainingPanel({
     [lang, unit],
   );
 
+  const today = localDateKey();
   const visibleWorkouts = workouts.filter((workout) =>
-    inHistoryRange(localDateFromIso(workout.endedAt ?? workout.startedAt), historyRange, localDateKey()),
+    inHistoryRange(localDateFromIso(workout.endedAt ?? workout.startedAt), historyRange, today),
   );
+  const loggedExercises = [...new Set(workouts.flatMap((workout) => workout.exercises.map((exercise) => exercise.name)))]
+    .filter((name) => name.trim() !== "")
+    .sort((left, right) => homeExerciseLabel(left, lang).localeCompare(homeExerciseLabel(right, lang), lang));
+  const selectedExercise =
+    historyExercise && loggedExercises.includes(historyExercise) ? historyExercise : (loggedExercises[0] ?? null);
+  const exerciseDays = useMemo(() => {
+    const days = new Set<string>();
+    if (!selectedExercise) return days;
+    for (const workout of workouts) {
+      if (!workout.exercises.some((exercise) => exercise.name === selectedExercise)) continue;
+      days.add(localDateFromIso(workout.endedAt ?? workout.startedAt));
+    }
+    return days;
+  }, [workouts, selectedExercise]);
 
   return (
     <>
@@ -306,9 +350,9 @@ export function TrainingPanel({
       {view === "history" ? (
         <>
           <RangeTabs lang={lang} range={historyRange} onChange={setHistoryRange} />
-          <section className="panel">
-            <h2>{t.history}</h2>
-            {historyRange === "week" ? (
+          {historyRange === "week" ? (
+            <section className="panel">
+              <h2>{t.history}</h2>
               <HabitBars
                 rows={[
                   {
@@ -318,19 +362,125 @@ export function TrainingPanel({
                   },
                 ]}
               />
-            ) : (
-              <DaySquares
-                dates={historyRange === "month" ? monthDates(localDateKey()) : yearDates(localDateKey())}
-                done={new Set(visibleWorkouts.map((workout) => localDateFromIso(workout.endedAt ?? workout.startedAt)))}
-                lang={lang}
-                leading={(() => {
-                  const first = (historyRange === "month" ? monthDates(localDateKey()) : yearDates(localDateKey()))[0];
-                  const weekday = parseLocalDate(first).getDay();
-                  return weekday === 0 ? 6 : weekday - 1;
-                })()}
-              />
-            )}
-          </section>
+            </section>
+          ) : (
+            <>
+              {loggedExercises.length > 0 ? (
+                <select
+                  className="habit-history-select"
+                  aria-label={t.exerciseName}
+                  value={selectedExercise ?? ""}
+                  onChange={(event) => setHistoryExercise(event.target.value)}
+                >
+                  {loggedExercises.map((exerciseName) => (
+                    <option key={exerciseName} value={exerciseName}>
+                      {homeExerciseLabel(exerciseName, lang)}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <h2>{t.history}</h2>
+              <div className="month-nav">
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label={historyRange === "month" ? t.previousMonth : t.previousYear}
+                  onClick={() =>
+                    historyRange === "month"
+                      ? setMonthCursor((current) => shiftMonth(current, -1))
+                      : setYearCursor((current) => shiftYear(current, -1))
+                  }
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label={historyRange === "month" ? t.nextMonth : t.nextYear}
+                  onClick={() =>
+                    historyRange === "month"
+                      ? setMonthCursor((current) => shiftMonth(current, 1))
+                      : setYearCursor((current) => shiftYear(current, 1))
+                  }
+                >
+                  ›
+                </button>
+              </div>
+              {selectedExercise && historyRange === "month" ? (
+                (() => {
+                  const dates = monthDates(monthCursor);
+                  const score = successScore(
+                    countedDates(dates, today, dates[0]?.slice(0, 7) === today.slice(0, 7)),
+                    exerciseDays,
+                  );
+                  const monthTitle = parseLocalDate(dates[0] ?? monthCursor).toLocaleDateString(localeFor(lang), {
+                    month: "long",
+                    year: "numeric",
+                  });
+                  return (
+                    <section className="panel habit-history habit-month-card">
+                      <strong>{homeExerciseLabel(selectedExercise, lang)}</strong>
+                      <h2>{monthTitle}</h2>
+                      <p className="month-count">
+                        {score.done}/{score.total} · {score.percent}%
+                      </p>
+                      <MonthSquares
+                        dates={dates}
+                        done={exerciseDays}
+                        today={today}
+                        lang={lang}
+                        leading={mondayPad(dates[0] ?? monthCursor)}
+                      />
+                    </section>
+                  );
+                })()
+              ) : null}
+              {selectedExercise && historyRange === "year" ? (
+                (() => {
+                  const year = parseLocalDate(yearCursor).getFullYear();
+                  const yearScore = successScore(
+                    countedDates(yearDates(yearCursor), today, String(year) === today.slice(0, 4)),
+                    exerciseDays,
+                  );
+                  return (
+                    <section className="panel habit-history habit-month-card">
+                      <strong>{homeExerciseLabel(selectedExercise, lang)}</strong>
+                      <h2>{year}</h2>
+                      <p className="month-count">{yearScore.percent}%</p>
+                      <div className="year-months">
+                        {Array.from({ length: 12 }, (_, month) => {
+                          const dates = monthDates(localDateKey(new Date(year, month, 1)));
+                          const score = successScore(
+                            countedDates(dates, today, dates[0]?.slice(0, 7) === today.slice(0, 7)),
+                            exerciseDays,
+                          );
+                          const label = parseLocalDate(dates[0] ?? yearCursor).toLocaleDateString(localeFor(lang), {
+                            month: "short",
+                          });
+                          return (
+                            <div key={label} className="year-month">
+                              <p className="year-month-label">{label}</p>
+                              <p className="month-count">
+                                {score.done}/{score.total} · {score.percent}%
+                              </p>
+                              <MonthSquares
+                                compact
+                                dates={dates}
+                                done={exerciseDays}
+                                today={today}
+                                lang={lang}
+                                leading={mondayPad(dates[0] ?? yearCursor)}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  );
+                })()
+              ) : null}
+            </>
+          )}
         </>
       ) : view === "list" ? (
         <>
