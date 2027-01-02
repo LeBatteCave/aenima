@@ -7,6 +7,7 @@ import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTa
 import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/HistoryVisuals";
 import { TrainingPanel } from "@/components/TrainingPanel";
 import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, weekDates, type HistoryRange } from "@/lib/habit-model";
+import { whatsNew } from "@/lib/whats-new";
 import { WheelColumn } from "@/components/WheelColumn";
 import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
 import {
@@ -222,6 +223,7 @@ export function AenimaApp({
   const [accountOpen, setAccountOpen] = useState(false);
   const [contactOpen, setContactOpen] = useState(false);
   const [whyOpen, setWhyOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -746,13 +748,14 @@ export function AenimaApp({
                     key={id}
                     type="button"
                     role="menuitem"
-                    className={!accountOpen && !contactOpen && !whyOpen && tab === id ? "menu-item selected" : "menu-item"}
-                    aria-current={!accountOpen && !contactOpen && !whyOpen && tab === id ? "page" : undefined}
+                    className={!accountOpen && !contactOpen && !whyOpen && !whatsNewOpen && tab === id ? "menu-item selected" : "menu-item"}
+                    aria-current={!accountOpen && !contactOpen && !whyOpen && !whatsNewOpen && tab === id ? "page" : undefined}
                     onClick={() => {
                       setTab(id);
                       setAccountOpen(false);
                       setContactOpen(false);
                       setWhyOpen(false);
+                      setWhatsNewOpen(false);
                       setMenuOpen(false);
                     }}
                   >
@@ -797,15 +800,30 @@ export function AenimaApp({
                 <button
                   type="button"
                   role="menuitem"
-                  className={contactOpen && !whyOpen ? "menu-item selected" : "menu-item"}
+                  className={contactOpen && !whyOpen && !whatsNewOpen ? "menu-item selected" : "menu-item"}
                   onClick={() => {
                     setContactOpen(true);
                     setWhyOpen(false);
+                    setWhatsNewOpen(false);
                     setAccountOpen(false);
                     setMenuOpen(false);
                   }}
                 >
                   {t.contactUs}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={whatsNewOpen && !whyOpen ? "menu-item selected" : "menu-item"}
+                  onClick={() => {
+                    setWhatsNewOpen(true);
+                    setContactOpen(false);
+                    setWhyOpen(false);
+                    setAccountOpen(false);
+                    setMenuOpen(false);
+                  }}
+                >
+                  {t.whatsNew}
                 </button>
               </div>
             ) : null}
@@ -818,6 +836,7 @@ export function AenimaApp({
           onClick={() => {
             setWhyOpen(true);
             setContactOpen(false);
+            setWhatsNewOpen(false);
             setAccountOpen(false);
             setMenuOpen(false);
           }}
@@ -835,6 +854,20 @@ export function AenimaApp({
           <button type="button" className="ghost" onClick={() => setWhyOpen(false)}>
             {t.close}
           </button>
+        </section>
+      ) : whatsNewOpen ? (
+        <section className="panel whats-new-page">
+          <h2>{t.whatsNew}</h2>
+          {whatsNew.map((entry) => (
+            <article key={entry.version}>
+              <h3>{entry.version}</h3>
+              <ul>
+                {entry[lang].map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            </article>
+          ))}
         </section>
       ) : contactOpen ? (
         <ContactPanel lang={lang} isOwner={isOwner} onStatus={setStatus} />

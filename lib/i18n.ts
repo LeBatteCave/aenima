@@ -164,6 +164,7 @@ export type Messages = {
   historyDeleted: string;
   historyDeleteFailed: string;
   contactUs: string;
+  whatsNew: string;
   suggestions: string;
   review: string;
   messages: string;
@@ -355,6 +356,7 @@ const en: Messages = {
   historyDeleted: "History deleted.",
   historyDeleteFailed: "Could not delete history.",
   contactUs: "Contact us",
+  whatsNew: "What's new",
   suggestions: "Suggestions",
   review: "Review",
   messages: "Messages",
@@ -552,6 +554,7 @@ const fr: Messages = {
   historyDeleted: "Historique supprimé.",
   historyDeleteFailed: "Impossible de supprimer l’historique.",
   contactUs: "Nous joindre",
+  whatsNew: "Quoi de neuf ?",
   suggestions: "Suggestions",
   review: "Avis",
   messages: "Messages",

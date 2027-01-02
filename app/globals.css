@@ -277,6 +277,16 @@ button:disabled { opacity: 0.5; cursor: default; }
   line-height: 1.45;
 }
 
+.whats-new-page h3 { margin: 0 0 8px; }
+.whats-new-page ul {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.whats-new-page li {
+  margin: 0 0 8px;
+  line-height: 1.45;
+}
+
 .menu-wrap {
   position: relative;
   flex: 0 0 auto;
