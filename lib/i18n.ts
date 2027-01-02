@@ -148,6 +148,8 @@ export type Messages = {
   year: string;
   previousMonth: string;
   nextMonth: string;
+  previousYear: string;
+  nextYear: string;
   addRow: string;
   removeRow: string;
   habitChoice: string;
@@ -337,6 +339,8 @@ const en: Messages = {
   year: "Year",
   previousMonth: "Previous month",
   nextMonth: "Next month",
+  previousYear: "Previous year",
+  nextYear: "Next year",
   addRow: "Add a row",
   removeRow: "Remove",
   habitChoice: "Habit",
@@ -532,6 +536,8 @@ const fr: Messages = {
   year: "Année",
   previousMonth: "Mois précédent",
   nextMonth: "Mois suivant",
+  previousYear: "Année précédente",
+  nextYear: "Année suivante",
   addRow: "Ajouter une ligne",
   removeRow: "Retirer",
   habitChoice: "Habitude",

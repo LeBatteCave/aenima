@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
-import { DaySquares, HabitBars, MonthSquares, WeightLine, monthDates, yearDates } from "@/components/HistoryVisuals";
+import { HabitBars, MonthSquares, WeightLine, monthDates } from "@/components/HistoryVisuals";
 import {
   HABIT_KEYS,
   localDateKey,
@@ -49,6 +49,11 @@ function shiftMonth(date: string, delta: number): string {
   return localDateKey(new Date(parsed.getFullYear(), parsed.getMonth() + delta, 1));
 }
 
+function shiftYear(date: string, delta: number): string {
+  const parsed = parseLocalDate(date);
+  return localDateKey(new Date(parsed.getFullYear() + delta, 0, 1));
+}
+
 export function HabitPanel({
   lang,
   unit,
@@ -63,6 +68,7 @@ export function HabitPanel({
   const [range, setRange] = useState<HistoryRange>("week");
   const [today, setToday] = useState(localDateKey());
   const [monthCursor, setMonthCursor] = useState(localDateKey());
+  const [yearCursor, setYearCursor] = useState(localDateKey());
   const [rows, setRows] = useState<HabitRow[]>([]);
   const [checks, setChecks] = useState<HabitCheck[]>([]);
   const [weights, setWeights] = useState<WeightEntry[]>([]);
@@ -78,8 +84,9 @@ export function HabitPanel({
   const bounds = useMemo(() => {
     if (!history) return { from: week[0], to: week[6] };
     if (range === "month") return rangeBounds("month", monthCursor);
+    if (range === "year") return rangeBounds("year", yearCursor);
     return rangeBounds(range, today);
-  }, [history, range, today, week, monthCursor]);
+  }, [history, range, today, week, monthCursor, yearCursor]);
 
   const refresh = useCallback(async () => {
     const params = new URLSearchParams({ tz: timeZone(), from: bounds.from, to: bounds.to });
@@ -338,6 +345,68 @@ export function HabitPanel({
             );
           })}
         </>
+      ) : history && range === "year" ? (
+        <>
+          <h2>{t.history}</h2>
+          <div className="month-nav">
+            <button
+              type="button"
+              className="ghost"
+              aria-label={t.previousYear}
+              onClick={() => setYearCursor((current) => shiftYear(current, -1))}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="ghost"
+              aria-label={t.nextYear}
+              onClick={() => setYearCursor((current) => shiftYear(current, 1))}
+            >
+              ›
+            </button>
+          </div>
+          {historyHabits.map((habitKey) => {
+            if (habitKey === "weight") {
+              return (
+                <section key={habitKey} className="panel habit-history">
+                  <strong>{habitLabel("weight", lang)}</strong>
+                  <WeightLine entries={weights} unit={unit} lang={lang} />
+                </section>
+              );
+            }
+            const year = parseLocalDate(yearCursor).getFullYear();
+            return (
+              <section key={habitKey} className="panel habit-history habit-month-card">
+                <strong>{habitLabel(habitKey, lang)}</strong>
+                <h2>{year}</h2>
+                <div className="year-months">
+                  {Array.from({ length: 12 }, (_, month) => {
+                    const dates = monthDates(localDateKey(new Date(year, month, 1)));
+                    const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
+                    const label = parseLocalDate(dates[0] ?? yearCursor).toLocaleDateString(localeFor(lang), { month: "short" });
+                    return (
+                      <div key={label} className="year-month">
+                        <p className="year-month-label">{label}</p>
+                        <p className="month-count">
+                          {done.size}/{dates.length}
+                        </p>
+                        <MonthSquares
+                          compact
+                          dates={dates}
+                          done={done}
+                          today={today}
+                          lang={lang}
+                          leading={mondayPad(dates[0] ?? yearCursor)}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </>
       ) : history ? (
         <section className="panel habit-history">
           <h2>{t.history}</h2>
@@ -350,27 +419,17 @@ export function HabitPanel({
                 </div>
               );
             }
-            if (range === "week") {
-              return (
-                <div key={habitKey} className="habit-history-row">
-                  <HabitBars
-                    rows={[
-                      {
-                        label: habitLabel(habitKey, lang),
-                        count: week.filter((date) => checked.has(`${habitKey}:${date}`)).length,
-                        total: 7,
-                      },
-                    ]}
-                  />
-                </div>
-              );
-            }
-            const dates = yearDates(today);
-            const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
             return (
               <div key={habitKey} className="habit-history-row">
-                <strong>{habitLabel(habitKey, lang)}</strong>
-                <DaySquares dates={dates} done={done} lang={lang} leading={mondayPad(dates[0] ?? today)} />
+                <HabitBars
+                  rows={[
+                    {
+                      label: habitLabel(habitKey, lang),
+                      count: week.filter((date) => checked.has(`${habitKey}:${date}`)).length,
+                      total: 7,
+                    },
+                  ]}
+                />
               </div>
             );
           })}

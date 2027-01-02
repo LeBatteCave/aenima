@@ -105,15 +105,17 @@ export function MonthSquares({
   today,
   lang,
   leading,
+  compact,
 }: {
   dates: string[];
   done: Set<string>;
   today: string;
   lang: Lang;
   leading: number;
+  compact?: boolean;
 }) {
   return (
-    <div className="month-squares">
+    <div className={compact ? "month-squares compact" : "month-squares"}>
       {Array.from({ length: leading }, (_, index) => (
         <span key={`pad-${index}`} className="month-square pad" />
       ))}
@@ -127,7 +129,7 @@ export function MonthSquares({
             className={classes.join(" ")}
             aria-label={parseLocalDate(date).toLocaleDateString(localeFor(lang), { month: "short", day: "numeric" })}
           >
-            {parseLocalDate(date).getDate()}
+            {compact ? null : parseLocalDate(date).getDate()}
           </span>
         );
       })}
