@@ -470,6 +470,16 @@ button:disabled { opacity: 0.5; cursor: default; }
   margin-bottom: 14px;
 }
 
+.habit-row-head select.done {
+  background-color: var(--blue);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%23000' stroke-width='1.6' d='M1 1.5 6 6.5 11 1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  color: #000;
+  appearance: none;
+  padding-right: 32px;
+}
+
 .habit-day {
   min-height: 44px;
   border: 1px solid var(--line);
