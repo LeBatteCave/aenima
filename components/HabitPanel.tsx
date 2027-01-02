@@ -495,10 +495,16 @@ export function HabitPanel({
           <p className="eyebrow">{t.habits}</p>
           <h2>{t.habitTracker}</h2>
           {rows.length === 0 ? <p className="empty">{t.noHabitRows}</p> : null}
-          {boardRows.map((row) => (
+          {boardRows.map((row) => {
+            const finished =
+              row.habitKey === "weight"
+                ? weightByDate.has(today)
+                : row.habitKey !== "" && checked.has(`${row.habitKey}:${today}`);
+            return (
             <div key={row.id} className="habit-row">
               <div className="habit-row-head">
                 <select
+                  className={finished ? "done" : undefined}
                   aria-label={t.habitChoice}
                   value={row.habitKey}
                   onChange={(event) => {
@@ -570,7 +576,8 @@ export function HabitPanel({
               </div>
               )}
             </div>
-          ))}
+            );
+          })}
           <button
             type="button"
             className="ghost"
