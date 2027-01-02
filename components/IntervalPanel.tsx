@@ -198,7 +198,7 @@ export function IntervalPanel({
         const response = await fetch(`/api/intervals/complete?tz=${encodeURIComponent(timeZone())}&kind=${section}`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ name: nameRef.current.trim() || t.quickStart, durationSeconds }),
+          body: JSON.stringify({ name: nameRef.current.trim() || DEFAULT_INTERVAL_NAME, durationSeconds }),
         });
         if (response.status === 401) {
           window.location.reload();
@@ -212,7 +212,7 @@ export function IntervalPanel({
         onStatus(t.intervalSaveFailed);
       }
     },
-    [elapsedMs, onSessionSaved, onStatus, releaseWakeLock, section, t.intervalSaveFailed, t.intervalSessionSaved, t.quickStart],
+    [elapsedMs, onSessionSaved, onStatus, releaseWakeLock, section, t.intervalSaveFailed, t.intervalSessionSaved],
   );
 
   const syncDisplay = useCallback(() => {
@@ -310,22 +310,19 @@ export function IntervalPanel({
     }
   }
 
-  async function startSession(quick: boolean) {
-    const nextBlocks = quick && blocks.length === 0 ? cloneBlocks(DEFAULT_INTERVAL_BLOCKS) : blocks;
-    if (nextBlocks.some((block) => block.effortSeconds < 1) || nextBlocks.length === 0) {
+  async function startSession() {
+    if (blocks.some((block) => block.effortSeconds < 1) || blocks.length === 0) {
       onStatus(t.intervalSaveFailed);
       return;
     }
     void unlockChimeAudio();
-    setBlocks(nextBlocks);
-    blocksRef.current = nextBlocks;
-    void persistPrefs(quick ? selectedId : selectedId, name, nextBlocks);
+    void persistPrefs(selectedId, name, blocks);
     finishingRef.current = false;
     announcedRef.current = 0;
     pausedMsRef.current = 0;
     pauseStartedRef.current = null;
     startedAtRef.current = Date.now();
-    const first = buildIntervalTimeline(nextBlocks)[0];
+    const first = buildIntervalTimeline(blocks)[0];
     setPhaseKind("effort");
     setRemainingMs(first?.durationMs ?? 0);
     setRepLabel(first ? `${first.repetition}/${first.repetitions}` : "1/1");
@@ -551,13 +548,12 @@ export function IntervalPanel({
       ) : null}
 
       <p className="meta">{totalLabel}</p>
-      <div className="actions">
-        <button type="button" className="primary" onClick={() => void startSession(false)}>
+      <div className="actions interval-start">
+        <button type="button" className="primary" onClick={() => void startSession()}>
           {t.start}
         </button>
-        <button type="button" className="ghost" onClick={() => void startSession(true)}>
-          {t.quickStart}
-        </button>
+      </div>
+      <div className="actions">
         <button type="button" className="ghost" onClick={() => void saveWorkout()}>
           {selectedId ? t.editIntervalWorkout : t.saveIntervalWorkout}
         </button>

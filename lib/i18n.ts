@@ -88,7 +88,8 @@ export type Messages = {
   editIntervalWorkout: string;
   deleteIntervalWorkout: string;
   noIntervalWorkouts: string;
-  quickStart: string;
+  freeSession: string;
+  freeSessionHint: string;
   addBlock: string;
   removeBlock: string;
   block: string;
@@ -282,7 +283,8 @@ const en: Messages = {
   editIntervalWorkout: "Edit workout",
   deleteIntervalWorkout: "Delete interval workout",
   noIntervalWorkouts: "No saved interval workouts yet.",
-  quickStart: "Quick start",
+  freeSession: "Free session",
+  freeSessionHint: "No program, just track your time",
   addBlock: "Add block",
   removeBlock: "Remove block",
   block: "Block",
@@ -482,7 +484,8 @@ const fr: Messages = {
   editIntervalWorkout: "Modifier la séance",
   deleteIntervalWorkout: "Supprimer la séance d’intervalles",
   noIntervalWorkouts: "Aucune séance d’intervalles enregistrée.",
-  quickStart: "Démarrage rapide",
+  freeSession: "Séance libre",
+  freeSessionHint: "Sans programme, note simplement ton temps",
   addBlock: "Ajouter un bloc",
   removeBlock: "Retirer le bloc",
   block: "Bloc",

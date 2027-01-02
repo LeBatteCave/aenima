@@ -833,6 +833,16 @@ button:disabled { opacity: 0.5; cursor: default; }
   gap: 8px;
 }
 
+.training-card h2 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.training-card .meta {
+  margin: 0;
+}
+
 .training-clock {
   position: static;
   margin: 8px 0 16px;
@@ -850,6 +860,11 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 .interval-panel h2 { margin-bottom: 0; }
+
+.interval-start .primary {
+  width: 100%;
+  max-width: 100%;
+}
 
 .interval-blocks {
   display: flex;
