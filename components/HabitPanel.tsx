@@ -69,6 +69,7 @@ export function HabitPanel({
   const [today, setToday] = useState(localDateKey());
   const [monthCursor, setMonthCursor] = useState(localDateKey());
   const [yearCursor, setYearCursor] = useState(localDateKey());
+  const [historyHabit, setHistoryHabit] = useState<HabitKey | null>(null);
   const [rows, setRows] = useState<HabitRow[]>([]);
   const [checks, setChecks] = useState<HabitCheck[]>([]);
   const [weights, setWeights] = useState<WeightEntry[]>([]);
@@ -246,6 +247,9 @@ export function HabitPanel({
     .filter((key): key is HabitKey => key !== "")
     .filter((key, index, keys) => keys.indexOf(key) === index);
   const historyHabits = selectedHabits;
+  const monthYearHabit =
+    historyHabit && historyHabits.includes(historyHabit) ? historyHabit : (historyHabits[0] ?? null);
+  const monthYearHabits = monthYearHabit ? [monthYearHabit] : [];
   const boardRows = useMemo(() => {
     const open: HabitRow[] = [];
     const done: HabitRow[] = [];
@@ -263,6 +267,20 @@ export function HabitPanel({
     <>
       <SectionTabs lang={lang} view={view} onChange={setView} mainLabel={t.habits} list />
       {history ? <RangeTabs lang={lang} range={range} onChange={setRange} /> : null}
+      {history && (range === "month" || range === "year") && historyHabits.length > 0 ? (
+        <select
+          className="habit-history-select"
+          aria-label={t.habitChoice}
+          value={monthYearHabit ?? ""}
+          onChange={(event) => setHistoryHabit(event.target.value as HabitKey)}
+        >
+          {historyHabits.map((habitKey) => (
+            <option key={habitKey} value={habitKey}>
+              {habitLabel(habitKey, lang)}
+            </option>
+          ))}
+        </select>
+      ) : null}
       {loadError ? <p className="error">{t.habitLoadFailed}</p> : null}
       {!ready ? null : view === "list" ? (
         <section className="panel">
@@ -330,7 +348,7 @@ export function HabitPanel({
               ›
             </button>
           </div>
-          {historyHabits.map((habitKey) => {
+          {monthYearHabits.map((habitKey) => {
             if (habitKey === "weight") {
               return (
                 <section key={habitKey} className="panel habit-history">
@@ -378,7 +396,7 @@ export function HabitPanel({
               ›
             </button>
           </div>
-          {historyHabits.map((habitKey) => {
+          {monthYearHabits.map((habitKey) => {
             if (habitKey === "weight") {
               return (
                 <section key={habitKey} className="panel habit-history">

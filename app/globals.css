@@ -454,7 +454,8 @@ button:disabled { opacity: 0.5; cursor: default; }
   margin-bottom: 6px;
 }
 
-.habit-row-head select {
+.habit-row-head select,
+.habit-history-select {
   flex: 1;
   min-width: 0;
   background: #101014;
@@ -462,6 +463,11 @@ button:disabled { opacity: 0.5; cursor: default; }
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 10px 12px;
+}
+
+.habit-history-select {
+  width: 100%;
+  margin-bottom: 14px;
 }
 
 .habit-day {
@@ -509,7 +515,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .habit-history-row { margin-bottom: 14px; }
 .habit-history-row strong { display: block; margin-bottom: 6px; }
 .habit-month-card { margin-bottom: 14px; }
-.habit-month-card strong { display: block; margin-bottom: 6px; }
+.habit-month-card strong { display: block; margin-bottom: 6px; color: var(--yellow); }
+.habit-history > strong { color: var(--yellow); }
 .habit-month-card h2 { margin-bottom: 6px; }
 .month-count { margin: 0 0 10px; color: var(--muted); }
 .month-nav {
