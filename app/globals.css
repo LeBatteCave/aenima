@@ -498,6 +498,40 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .habit-history-row { margin-bottom: 14px; }
 .habit-history-row strong { display: block; margin-bottom: 6px; }
+.habit-month-card { margin-bottom: 14px; }
+.habit-month-card strong { display: block; margin-bottom: 6px; }
+.habit-month-card h2 { margin-bottom: 6px; }
+.month-count { margin: 0 0 10px; color: var(--muted); }
+.month-nav {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.month-squares {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.month-square {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #101014;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+.month-square.done {
+  background: var(--yellow);
+  border-color: var(--yellow);
+  color: #111;
+}
+.month-square.today { outline: 2px solid var(--blue); outline-offset: 1px; }
+.month-square.pad {
+  border-color: transparent;
+  background: transparent;
+}
 .habit-year-days { margin: 0; color: var(--muted); font-size: 0.86rem; }
 .history-days { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .history-days .habit-day { display: grid; place-items: center; }

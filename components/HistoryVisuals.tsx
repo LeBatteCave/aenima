@@ -99,6 +99,42 @@ export function DaySquares({
   );
 }
 
+export function MonthSquares({
+  dates,
+  done,
+  today,
+  lang,
+  leading,
+}: {
+  dates: string[];
+  done: Set<string>;
+  today: string;
+  lang: Lang;
+  leading: number;
+}) {
+  return (
+    <div className="month-squares">
+      {Array.from({ length: leading }, (_, index) => (
+        <span key={`pad-${index}`} className="month-square pad" />
+      ))}
+      {dates.map((date) => {
+        const classes = ["month-square"];
+        if (done.has(date)) classes.push("done");
+        if (date === today) classes.push("today");
+        return (
+          <span
+            key={date}
+            className={classes.join(" ")}
+            aria-label={parseLocalDate(date).toLocaleDateString(localeFor(lang), { month: "short", day: "numeric" })}
+          >
+            {parseLocalDate(date).getDate()}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 export function monthDates(today: string): string[] {
   const bounds = rangeBounds("month", today);
   return datesInRange(bounds.from, bounds.to);
