@@ -341,13 +341,12 @@ export function HabitPanel({
                     </option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  className="ghost"
+                <DeleteButton
+                  confirming={false}
+                  confirmLabel={t.removeRow}
+                  label={t.removeRow}
                   onClick={() => void saveRows(rows.filter((item) => item.id !== row.id).map((item) => item.habitKey))}
-                >
-                  {t.removeRow}
-                </button>
+                />
               </div>
               {row.habitKey === "" ? null : (
               <div className="habit-days">
