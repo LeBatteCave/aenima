@@ -455,7 +455,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 }
 
 .habit-row-head select,
-.habit-history-select {
+.habit-history-select,
+.interval-exercise-select {
   flex: 1;
   min-width: 0;
   background: #101014;
@@ -468,6 +469,10 @@ button:disabled { opacity: 0.5; cursor: default; }
 .habit-history-select {
   width: 100%;
   margin-bottom: 14px;
+}
+
+.interval-exercise-select {
+  width: 100%;
 }
 
 .habit-row-head select.done {
