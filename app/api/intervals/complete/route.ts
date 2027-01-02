@@ -1,6 +1,7 @@
 import { csrfAllowed, json, rateLimit, readJson, requireUser } from "@/lib/guard";
 import { saveIntervalSession } from "@/lib/intervals";
 import { normalizeTimeZone } from "@/lib/sessions";
+import { sessionKind } from "@/lib/session-kind";
 import { listExerciseNames, listWorkouts, loadWeeklyTraining } from "@/lib/workouts";
 
 export const runtime = "nodejs";
@@ -25,13 +26,14 @@ export async function POST(request: Request) {
   const durationSeconds = typeof record.durationSeconds === "number" ? record.durationSeconds : Number(record.durationSeconds);
 
   try {
-    const session = await saveIntervalSession(user.id, { name, durationSeconds });
     const url = new URL(request.url);
+    const kind = sessionKind(url.searchParams.get("kind"));
+    const session = await saveIntervalSession(user.id, { name, durationSeconds }, kind);
     const timeZone = normalizeTimeZone(url.searchParams.get("tz"));
     const [workouts, weekly, exerciseNames] = await Promise.all([
-      listWorkouts(user.id),
-      loadWeeklyTraining(user.id, timeZone),
-      listExerciseNames(user.id),
+      listWorkouts(user.id, kind),
+      loadWeeklyTraining(user.id, timeZone, kind),
+      listExerciseNames(user.id, kind),
     ]);
     return json({ session, workouts, weekly, exerciseNames }, 201);
   } catch {

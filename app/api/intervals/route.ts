@@ -5,6 +5,7 @@ import {
   loadIntervalPrefs,
   parseIntervalWorkoutInput,
 } from "@/lib/intervals";
+import { sessionKind } from "@/lib/session-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,7 +13,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const user = await requireUser(request);
   if (user instanceof Response) return user;
-  const [workouts, prefs] = await Promise.all([listIntervalWorkouts(user.id), loadIntervalPrefs(user.id)]);
+  const kind = sessionKind(new URL(request.url).searchParams.get("kind"));
+  const [workouts, prefs] = await Promise.all([listIntervalWorkouts(user.id, kind), loadIntervalPrefs(user.id, kind)]);
   return json({ workouts, prefs });
 }
 
@@ -32,8 +34,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const workout = await createIntervalWorkout(user.id, parseIntervalWorkoutInput(body));
-    const workouts = await listIntervalWorkouts(user.id);
+    const kind = sessionKind(new URL(request.url).searchParams.get("kind"));
+    const workout = await createIntervalWorkout(user.id, parseIntervalWorkoutInput(body), kind);
+    const workouts = await listIntervalWorkouts(user.id, kind);
     return json({ workout, workouts }, 201);
   } catch {
     return json({ error: "Invalid request" }, 400);

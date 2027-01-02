@@ -52,7 +52,7 @@ type Community = {
 
 type Mode = "countdown" | "open";
 type Phase = "idle" | "running" | "paused" | "saving";
-type Tab = "habits" | "timer" | "training";
+type Tab = "habits" | "timer" | "training" | "yoga";
 
 type Quote = {
   id: string;
@@ -744,6 +744,7 @@ export function AenimaApp({
                     ["habits", t.habits],
                     ["timer", t.meditation],
                     ["training", t.training],
+                    ["yoga", t.yogaStretch],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -985,7 +986,7 @@ export function AenimaApp({
           )}
         </>
       ) : (
-        <TrainingPanel lang={lang} unit={unit} onStatus={setStatus} />
+        <TrainingPanel key={tab} lang={lang} unit={unit} section={tab === "yoga" ? "yoga" : "training"} onStatus={setStatus} />
       )}
 
       {accountOpen ? (

@@ -6,6 +6,7 @@ export const LANG_COOKIE = "aenima_lang";
 export type Messages = {
   history: string;
   training: string;
+  yogaStretch: string;
   account: string;
   menu: string;
   meditation: string;
@@ -76,6 +77,7 @@ export type Messages = {
   workout: string;
   workouts: string;
   trainingTime: string;
+  yogaTime: string;
   workoutSaved: string;
   loadTrainingError: string;
   saveWorkoutFailed: string;
@@ -198,6 +200,7 @@ export type Messages = {
 const en: Messages = {
   history: "History",
   training: "Training",
+  yogaStretch: "Yoga / Stretch",
   account: "Account",
   menu: "Menu",
   meditation: "Meditation",
@@ -268,6 +271,7 @@ const en: Messages = {
   workout: "workout",
   workouts: "workouts",
   trainingTime: "training time",
+  yogaTime: "yoga / stretch time",
   workoutSaved: "Workout saved.",
   loadTrainingError: "Could not load your workouts.",
   saveWorkoutFailed: "Could not save the workout.",
@@ -396,6 +400,7 @@ const en: Messages = {
 const fr: Messages = {
   history: "Historique",
   training: "Entraînement",
+  yogaStretch: "Yoga / Étirements",
   account: "Compte",
   menu: "Menu",
   meditation: "Méditation",
@@ -466,6 +471,7 @@ const fr: Messages = {
   workout: "entraînement",
   workouts: "entraînements",
   trainingTime: "temps d'entraînement",
+  yogaTime: "temps de yoga / étirements",
   workoutSaved: "Entraînement enregistré.",
   loadTrainingError: "Impossible de charger vos entraînements.",
   saveWorkoutFailed: "Impossible d'enregistrer l'entraînement.",

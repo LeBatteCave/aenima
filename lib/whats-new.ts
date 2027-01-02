@@ -7,6 +7,23 @@ export type WhatsNewEntry = {
 // Newest entry first. Add the next version at the top of this list.
 export const whatsNew: WhatsNewEntry[] = [
   {
+    version: "V0.1.2B",
+    en: [
+      "The habit name box turns blue when done today.",
+      "The Training exercise is now a list of home exercises.",
+      "Effort, pause and repetitions start at 0.",
+      "Training history has the Month/Year look with an exercise selector and %.",
+      "New Yoga / Stretch section.",
+    ],
+    fr: [
+      "Le menu du nom d’habitude devient bleu quand c’est fait aujourd’hui.",
+      "L’exercice d’entraînement est maintenant une liste d’exercices à la maison.",
+      "L’effort, la pause et les répétitions commencent à 0.",
+      "L’historique d’entraînement a l’aspect Mois/Année avec un sélecteur d’exercice et un %.",
+      "Nouvelle section Yoga / Étirements.",
+    ],
+  },
+  {
     version: "V0.1.1B",
     en: [
       "Finishing a Meditation or Training session checks that habit for today.",

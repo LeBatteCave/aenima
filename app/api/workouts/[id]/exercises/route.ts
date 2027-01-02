@@ -4,6 +4,7 @@ import {
   addExercise,
   getWorkout,
   listExerciseNames,
+  workoutKind,
   parseExerciseName,
   parseExerciseWeightKg,
   parsePositiveInt,
@@ -45,7 +46,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const { id } = await context.params;
     const exercise = await addExercise(user.id, id, readExercise(body));
     if (!exercise) return json({ error: "Not found" }, 404);
-    const [workout, exerciseNames] = await Promise.all([getWorkout(user.id, id), listExerciseNames(user.id)]);
+    const kind = (await workoutKind(user.id, id)) ?? "training";
+    const [workout, exerciseNames] = await Promise.all([getWorkout(user.id, id, kind), listExerciseNames(user.id, kind)]);
     return json({ exercise, workout, exerciseNames }, 201);
   } catch (error) {
     const message = error instanceof Error ? error.message : "";

@@ -1,5 +1,6 @@
 import { csrfAllowed, json, readJson, requireUser } from "@/lib/guard";
 import { loadIntervalPrefs, parseIntervalBlocks, saveIntervalPrefs } from "@/lib/intervals";
+import { sessionKind } from "@/lib/session-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,8 +34,9 @@ export async function POST(request: Request) {
         blocks: parseIntervalBlocks(settings.blocks),
       };
     }
-    await saveIntervalPrefs(user.id, { lastWorkoutId, lastSettings });
-    return json({ prefs: await loadIntervalPrefs(user.id) });
+    const kind = sessionKind(new URL(request.url).searchParams.get("kind"));
+    await saveIntervalPrefs(user.id, { lastWorkoutId, lastSettings }, kind);
+    return json({ prefs: await loadIntervalPrefs(user.id, kind) });
   } catch {
     return json({ error: "Invalid request" }, 400);
   }
