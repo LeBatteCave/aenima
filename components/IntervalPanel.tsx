@@ -6,7 +6,15 @@ import { WheelColumn } from "@/components/WheelColumn";
 import { playIntervalBell, playIntervalFinish, unlockChimeAudio } from "@/lib/chime";
 import { messages, type Lang } from "@/lib/i18n";
 import { buildIntervalTimeline, intervalTotalMs, locateIntervalPhase } from "@/lib/interval-clock";
-import { DEFAULT_INTERVAL_BLOCKS, type IntervalBlock, type IntervalWorkout } from "@/lib/interval-model";
+import {
+  DEFAULT_INTERVAL_BLOCKS,
+  DEFAULT_INTERVAL_NAME,
+  homeExerciseLabel,
+  homeExerciseValue,
+  homeExercisesFor,
+  type IntervalBlock,
+  type IntervalWorkout,
+} from "@/lib/interval-model";
 import { checkHabitToday } from "@/lib/habit-today";
 
 type Prefs = {
@@ -54,7 +62,7 @@ export function IntervalPanel({
   const t = messages(lang);
   const [workouts, setWorkouts] = useState<IntervalWorkout[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [name, setName] = useState("Tabata");
+  const [name, setName] = useState(DEFAULT_INTERVAL_NAME);
   const [blocks, setBlocks] = useState<IntervalBlock[]>(cloneBlocks(DEFAULT_INTERVAL_BLOCKS));
   const [blockIndex, setBlockIndex] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
@@ -114,7 +122,7 @@ export function IntervalPanel({
         setBlockIndex(0);
       } else if (data.prefs.lastSettings?.blocks.length) {
         setSelectedId(null);
-        setName(data.prefs.lastSettings.name || "Tabata");
+        setName(data.prefs.lastSettings.name || DEFAULT_INTERVAL_NAME);
         setBlocks(cloneBlocks(data.prefs.lastSettings.blocks));
         setBlockIndex(0);
       }
@@ -362,7 +370,7 @@ export function IntervalPanel({
   if (running) {
     return (
       <section className={`timer-card interval-run ${phaseKind === "pause" ? "pause" : "effort"}`}>
-        <p className="eyebrow">{phaseName || name || t.intervalTimer}</p>
+        <p className="eyebrow">{homeExerciseLabel(phaseName, lang) || name || t.intervalTimer}</p>
         <p className="interval-phase">{phaseKind === "pause" ? t.pausePhase : t.effort}</p>
         <p className="interval-remain">{formatRemain(remainingMs)}</p>
         <p className="interval-rep">{repLabel}</p>
@@ -430,7 +438,7 @@ export function IntervalPanel({
             className={index === blockIndex ? "chip selected" : "chip"}
             onClick={() => setBlockIndex(index)}
           >
-            {block.name || `${t.block} ${index + 1}`}
+            {homeExerciseLabel(block.name, lang) || `${t.block} ${index + 1}`}
           </button>
         ))}
         <button
@@ -438,7 +446,7 @@ export function IntervalPanel({
           className="chip"
           onClick={() => {
             dirtyRef.current = true;
-            setBlocks((current) => [...current, { name: "", effortSeconds: 30, pauseSeconds: 15, repetitions: 8 }]);
+            setBlocks((current) => [...current, { name: "", effortSeconds: 0, pauseSeconds: 0, repetitions: 0 }]);
             setBlockIndex(blocks.length);
             setSelectedId(null);
           }}
@@ -449,12 +457,21 @@ export function IntervalPanel({
 
       <label className="wide">
         {t.optionalExercise}
-        <input
-          type="text"
-          value={currentBlock.name}
-          maxLength={80}
+        <select
+          className="interval-exercise-select"
+          value={homeExerciseValue(currentBlock.name)}
           onChange={(event) => updateBlock({ name: event.target.value })}
-        />
+        >
+          <option value="">-</option>
+          {currentBlock.name && !homeExercisesFor(lang).some((item) => item.key === homeExerciseValue(currentBlock.name)) ? (
+            <option value={currentBlock.name}>{currentBlock.name}</option>
+          ) : null}
+          {homeExercisesFor(lang).map((item) => (
+            <option key={item.key} value={item.key}>
+              {item[lang]}
+            </option>
+          ))}
+        </select>
       </label>
 
       <div className="interval-wheels">
@@ -504,9 +521,9 @@ export function IntervalPanel({
           <p>{t.repetitions}</p>
           <div className="wheels">
             <WheelColumn
-              min={1}
+              min={0}
               max={99}
-              value={Math.min(99, currentBlock.repetitions)}
+              value={Math.min(99, Math.max(0, currentBlock.repetitions))}
               onChange={(repetitions) => updateBlock({ repetitions })}
               label={t.repetitions}
               ariaLabel={t.repetitionsWheel}
@@ -548,7 +565,7 @@ export function IntervalPanel({
           onClick={() => {
             dirtyRef.current = true;
             setSelectedId(null);
-            setName("Tabata");
+            setName(DEFAULT_INTERVAL_NAME);
             setBlocks(cloneBlocks(DEFAULT_INTERVAL_BLOCKS));
             setBlockIndex(0);
           }}
