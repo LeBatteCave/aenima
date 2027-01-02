@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DeleteButton } from "@/components/DeleteButton";
 import { RangeTabs, SectionTabs, type SectionView } from "@/components/HistoryTabs";
-import { HabitBars, MonthSquares, WeightLine, monthDates } from "@/components/HistoryVisuals";
+import { HabitBars, MonthSquares, WeightLine, monthDates, yearDates } from "@/components/HistoryVisuals";
 import {
   HABIT_KEYS,
   localDateKey,
@@ -52,6 +52,16 @@ function shiftMonth(date: string, delta: number): string {
 function shiftYear(date: string, delta: number): string {
   const parsed = parseLocalDate(date);
   return localDateKey(new Date(parsed.getFullYear() + delta, 0, 1));
+}
+
+function countedDates(dates: string[], today: string, current: boolean): string[] {
+  return current ? dates.filter((date) => date <= today) : dates;
+}
+
+function successScore(dates: string[], habitKey: HabitKey, checked: Set<string>) {
+  const done = dates.filter((date) => checked.has(`${habitKey}:${date}`)).length;
+  const percent = dates.length === 0 ? 0 : Math.round((done / dates.length) * 100);
+  return { done, total: dates.length, percent };
 }
 
 export function HabitPanel({
@@ -359,6 +369,11 @@ export function HabitPanel({
             }
             const dates = monthDates(monthCursor);
             const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
+            const score = successScore(
+              countedDates(dates, today, dates[0]?.slice(0, 7) === today.slice(0, 7)),
+              habitKey,
+              checked,
+            );
             const monthTitle = parseLocalDate(dates[0] ?? monthCursor).toLocaleDateString(localeFor(lang), {
               month: "long",
               year: "numeric",
@@ -368,7 +383,7 @@ export function HabitPanel({
                 <strong>{habitLabel(habitKey, lang)}</strong>
                 <h2>{monthTitle}</h2>
                 <p className="month-count">
-                  {done.size}/{dates.length}
+                  {score.done}/{score.total} · {score.percent}%
                 </p>
                 <MonthSquares dates={dates} done={done} today={today} lang={lang} leading={mondayPad(dates[0] ?? monthCursor)} />
               </section>
@@ -406,20 +421,31 @@ export function HabitPanel({
               );
             }
             const year = parseLocalDate(yearCursor).getFullYear();
+            const yearScore = successScore(
+              countedDates(yearDates(yearCursor), today, String(year) === today.slice(0, 4)),
+              habitKey,
+              checked,
+            );
             return (
               <section key={habitKey} className="panel habit-history habit-month-card">
                 <strong>{habitLabel(habitKey, lang)}</strong>
                 <h2>{year}</h2>
+                <p className="month-count">{yearScore.percent}%</p>
                 <div className="year-months">
                   {Array.from({ length: 12 }, (_, month) => {
                     const dates = monthDates(localDateKey(new Date(year, month, 1)));
                     const done = new Set(dates.filter((date) => checked.has(`${habitKey}:${date}`)));
+                    const score = successScore(
+                      countedDates(dates, today, dates[0]?.slice(0, 7) === today.slice(0, 7)),
+                      habitKey,
+                      checked,
+                    );
                     const label = parseLocalDate(dates[0] ?? yearCursor).toLocaleDateString(localeFor(lang), { month: "short" });
                     return (
                       <div key={label} className="year-month">
                         <p className="year-month-label">{label}</p>
                         <p className="month-count">
-                          {done.size}/{dates.length}
+                          {score.done}/{score.total} · {score.percent}%
                         </p>
                         <MonthSquares
                           compact

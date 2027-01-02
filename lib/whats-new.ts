@@ -8,8 +8,16 @@ export type WhatsNewEntry = {
 export const whatsNew: WhatsNewEntry[] = [
   {
     version: "V0.1.1B",
-    en: ["Finishing a Meditation or Training session now checks that habit for today."],
-    fr: ["Terminer une séance de méditation ou d’entraînement coche maintenant cette habitude pour aujourd’hui."],
+    en: [
+      "Finishing a Meditation or Training session checks that habit for today.",
+      "Pick which habit to see in Month and Year, with habit names in yellow.",
+      "A success % in Month and Year.",
+    ],
+    fr: [
+      "Terminer une séance de méditation ou d’entraînement coche cette habitude pour aujourd’hui.",
+      "Choisir quelle habitude voir dans le Mois et l’Année, avec les noms d’habitudes en jaune.",
+      "Un % de réussite dans le Mois et l’Année.",
+    ],
   },
   {
     version: "V0.1.0B",
