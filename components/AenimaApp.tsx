@@ -8,6 +8,7 @@ import { DaySquares, HabitBars, monthDates, yearDates } from "@/components/Histo
 import { TrainingPanel } from "@/components/TrainingPanel";
 import { inHistoryRange, localDateFromIso, localDateKey, parseLocalDate, weekDates, type HistoryRange } from "@/lib/habit-model";
 import { whatsNew } from "@/lib/whats-new";
+import { checkHabitToday } from "@/lib/habit-today";
 import { WheelColumn } from "@/components/WheelColumn";
 import { playMeditationChime, unlockChimeAudio } from "@/lib/chime";
 import {
@@ -475,6 +476,7 @@ export function AenimaApp({
     if (modeRef.current === "countdown") void playMeditationChime();
     try {
       await saveSession(Math.max(1, Math.round(durationSeconds)));
+      await checkHabitToday("meditation").catch(() => undefined);
       setStatus(copy().sessionSaved);
     } catch {
       setStatus(copy().saveFailed);

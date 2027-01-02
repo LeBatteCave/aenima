@@ -7,6 +7,11 @@ export type WhatsNewEntry = {
 // Newest entry first. Add the next version at the top of this list.
 export const whatsNew: WhatsNewEntry[] = [
   {
+    version: "V0.1.1B",
+    en: ["Finishing a Meditation or Training session now checks that habit for today."],
+    fr: ["Terminer une séance de méditation ou d’entraînement coche maintenant cette habitude pour aujourd’hui."],
+  },
+  {
     version: "V0.1.0B",
     en: [
       "Habit tracker with weekly squares, and rows you add or remove with a red X.",
