@@ -621,6 +621,8 @@ export function TrainingPanel({
       ) : (
         <>
       <section className="timer-card training-card">
+        <h2>{t.freeSession}</h2>
+        <p className="meta">{t.freeSessionHint}</p>
         <div className="clock training-clock">
           <strong>{formatClock(active ? elapsed : justSaved?.durationSeconds ?? 0)}</strong>
           <span>{t.elapsed}</span>

@@ -7,6 +7,17 @@ export type WhatsNewEntry = {
 // Newest entry first. Add the next version at the top of this list.
 export const whatsNew: WhatsNewEntry[] = [
   {
+    version: "V0.1.3B",
+    en: [
+      "A clear Free session timer in Training and Yoga / Stretch.",
+      "The Quick start button is removed.",
+    ],
+    fr: [
+      "Un minuteur Séance libre clair dans Entraînement et Yoga / Étirements.",
+      "Le bouton Démarrage rapide est retiré.",
+    ],
+  },
+  {
     version: "V0.1.2B",
     en: [
       "The habit name box turns blue when done today.",
